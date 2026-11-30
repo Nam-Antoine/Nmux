@@ -52,14 +52,14 @@
   --side: #eceef1;
   --pane: #ffffff;
   --elev: #ffffff;
-  --hover: #e4e6ea;
-  --active: #d9dce1;
+  --hover: #e1e4ea;
+  --active: #d3dcea;
   --tab: #ffffff;
   --tab-border: #c9ccd2;
   --border: #d5d8dd;
   --line: #dcdfe3;
   --pane-line: #d5d8dd;
-  --focus: #3b6fb5;
+  --focus: #2f6fe0;
   --fg: #1b1d21;
   --fg-2: #454950;
   --fg-3: #666a72;
@@ -71,6 +71,87 @@
   --danger: #cc3340;
   --thumb: #cfd2d8;
   --faint: #b9bcc3;
+  color-scheme: light;
+}
+
+:root[data-theme='paper'] {
+  --bg: #ebe4d6;
+  --side: #e5ddcd;
+  --pane: #f5efe3;
+  --elev: #f8f3ea;
+  --hover: #ddd3bf;
+  --active: #e8d3a6;
+  --tab: #f5efe3;
+  --tab-border: #c7b99d;
+  --border: #d3c7af;
+  --line: #ddd2bd;
+  --pane-line: #d3c7af;
+  --focus: #b06a1f;
+  --fg: #2f2a24;
+  --fg-2: #4f473d;
+  --fg-3: #6e6455;
+  --muted: #8d8270;
+  --accent: #b06a1f;
+  --claude: #c0582f;
+  --ok: #557a2c;
+  --warn: #a86d00;
+  --danger: #b93a32;
+  --thumb: #cfc2a8;
+  --faint: #b8aa8e;
+  color-scheme: light;
+}
+
+:root[data-theme='mist'] {
+  --bg: #dfe4eb;
+  --side: #d8dee6;
+  --pane: #e9edf2;
+  --elev: #f0f3f7;
+  --hover: #cdd5e0;
+  --active: #bfd0ea;
+  --tab: #e9edf2;
+  --tab-border: #aab6c6;
+  --border: #c3ccd8;
+  --line: #ccd4de;
+  --pane-line: #c3ccd8;
+  --focus: #2d63c8;
+  --fg: #1f2733;
+  --fg-2: #3e4959;
+  --fg-3: #5c6879;
+  --muted: #7b8698;
+  --accent: #2d63c8;
+  --claude: #c55a34;
+  --ok: #3f7d4a;
+  --warn: #a86f00;
+  --danger: #c2364a;
+  --thumb: #bcc6d3;
+  --faint: #a3afbf;
+  color-scheme: light;
+}
+
+:root[data-theme='sage'] {
+  --bg: #dfe5dc;
+  --side: #d8dfd4;
+  --pane: #e9eee6;
+  --elev: #f0f3ee;
+  --hover: #cfd8ca;
+  --active: #c3dbb8;
+  --tab: #e9eee6;
+  --tab-border: #a9b8a2;
+  --border: #c3cebd;
+  --line: #cdd6c8;
+  --pane-line: #c3cebd;
+  --focus: #3a7a3f;
+  --fg: #232b23;
+  --fg-2: #404b40;
+  --fg-3: #5d695c;
+  --muted: #7c877a;
+  --accent: #3a7a3f;
+  --claude: #c0582f;
+  --ok: #3a7a3f;
+  --warn: #9c6b00;
+  --danger: #b8393a;
+  --thumb: #bdc9b6;
+  --faint: #a4b29d;
   color-scheme: light;
 }
 
@@ -1278,6 +1359,7 @@ form .host-note {
 }
 .segmented {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1285,7 +1367,8 @@ form .host-note {
   padding: 4px;
 }
 .segmented button {
-  flex: 1;
+  flex: 1 0 auto;
+  min-width: 72px;
   height: 32px;
   border-radius: 7px;
   display: flex;

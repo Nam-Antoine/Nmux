@@ -30,7 +30,7 @@ const light: ITheme = {
   foreground: '#24292f',
   cursor: '#24292f',
   cursorAccent: '#ffffff',
-  selectionBackground: '#cfe0f7',
+  selectionBackground: '#a9c7f0',
   black: '#24292f',
   red: '#cf222e',
   green: '#1a7f37',
@@ -49,10 +49,85 @@ const light: ITheme = {
   brightWhite: '#8c959f'
 }
 
+const paper: ITheme = {
+  background: '#f5efe3',
+  foreground: '#2f2a24',
+  cursor: '#b06a1f',
+  cursorAccent: '#f5efe3',
+  selectionBackground: '#e6c98c',
+  black: '#2f2a24',
+  red: '#b93a32',
+  green: '#557a2c',
+  yellow: '#9a6400',
+  blue: '#2e64a8',
+  magenta: '#8e4a9c',
+  cyan: '#2a7a78',
+  white: '#6e6455',
+  brightBlack: '#5a5145',
+  brightRed: '#d0503f',
+  brightGreen: '#6b9436',
+  brightYellow: '#b67a00',
+  brightBlue: '#3f7cc4',
+  brightMagenta: '#a861b5',
+  brightCyan: '#35918e',
+  brightWhite: '#8d8270'
+}
+
+const mist: ITheme = {
+  background: '#e9edf2',
+  foreground: '#1f2733',
+  cursor: '#2d63c8',
+  cursorAccent: '#e9edf2',
+  selectionBackground: '#a8c2ec',
+  black: '#1f2733',
+  red: '#c2364a',
+  green: '#2f7a40',
+  yellow: '#8f6200',
+  blue: '#2d63c8',
+  magenta: '#7a4cc4',
+  cyan: '#1d7688',
+  white: '#5c6879',
+  brightBlack: '#4a5566',
+  brightRed: '#d84d5f',
+  brightGreen: '#3d9450',
+  brightYellow: '#a87600',
+  brightBlue: '#3f7be0',
+  brightMagenta: '#9263db',
+  brightCyan: '#2890a4',
+  brightWhite: '#7b8698'
+}
+
+const sage: ITheme = {
+  background: '#e9eee6',
+  foreground: '#232b23',
+  cursor: '#3a7a3f',
+  cursorAccent: '#e9eee6',
+  selectionBackground: '#b3d4a5',
+  black: '#232b23',
+  red: '#b8393a',
+  green: '#2f7034',
+  yellow: '#8a6200',
+  blue: '#2f66a6',
+  magenta: '#8a4a8f',
+  cyan: '#22777a',
+  white: '#5d695c',
+  brightBlack: '#4a5649',
+  brightRed: '#cf4e4d',
+  brightGreen: '#3f8c45',
+  brightYellow: '#a37600',
+  brightBlue: '#3f7cc0',
+  brightMagenta: '#a262a7',
+  brightCyan: '#2f8f92',
+  brightWhite: '#7c877a'
+}
+
 export const THEMES: Array<{ id: string; label: string; terminal: ITheme }> = [
   { id: 'dark', label: 'Dark', terminal: dark },
   { id: 'black', label: 'Black', terminal: { ...dark, background: '#050506', cursorAccent: '#050506' } },
-  { id: 'light', label: 'Light', terminal: light }
+  { id: 'light', label: 'Light', terminal: light },
+  { id: 'paper', label: 'Paper', terminal: paper },
+  { id: 'mist', label: 'Mist', terminal: mist },
+  { id: 'sage', label: 'Sage', terminal: sage }
 ]
 
 export const PANE_FONTS = ['Cascadia Mono', 'Cascadia Code', 'Consolas', 'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Hack', 'IBM Plex Mono', 'Lucida Console', 'Courier New']
