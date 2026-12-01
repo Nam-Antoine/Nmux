@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { call, pickFolder } from '../api'
 import { bindings, PREFIXES, prefixOf } from '../keys'
 import { join, tidy, up } from '../paths'
-import { run, trustMachine, update, useStore } from '../store'
+import { loadAgents, run, trustMachine, update, useStore } from '../store'
 import { APP_FONTS, PANE_FONTS, THEMES, installed } from '../themes'
 import type { DirEntry, Machine, PaneKind, PaneSpec, SshHost } from '../types'
 import { Check, FolderIcon, KIND_LABEL, KindIcon, ServerIcon, Up } from './icons'
@@ -96,22 +96,27 @@ function MachineFolder({ machine, cwd, setCwd }: { machine: Machine; cwd: string
 function NewPane({ workspace, initialKind, machine }: { workspace?: number; initialKind: PaneKind; machine?: Machine }): React.JSX.Element {
   const [cwd, setCwd] = useState('')
   const [kind, setKind] = useState<PaneKind>(initialKind)
+  const agents = useStore((s) => s.agents)
+  const [agent, setAgent] = useState('')
+  const other = agent !== '' && !machine
+  const mode = other ? 'agent' : kind
+  useEffect(loadAgents, [])
   const [skip, setSkip] = useState(useStore((s) => s.state.settings.skipPermissions))
   const [task, setTask] = useState('')
   const [args, setArgs] = useState('')
   const [busy, setBusy] = useState(false)
   const needsFolder = workspace === undefined
 
-  const ready = (!needsFolder || cwd.trim() !== '') && (kind !== 'cloud' || task.trim() !== '') && !busy
+  const ready = (!needsFolder || cwd.trim() !== '') && (mode !== 'cloud' || task.trim() !== '') && !busy
 
   const submit = async (): Promise<void> => {
     if (!ready) return
     setBusy(true)
-    const pane: PaneSpec = { kind }
-    if (kind === 'claude') pane.skipPermissions = skip
-    if (kind === 'cloud') pane.cloudTask = task.trim()
+    const pane: PaneSpec = other ? { kind: 'shell', agent } : { kind }
+    if (mode === 'claude') pane.skipPermissions = skip
+    if (mode === 'cloud') pane.cloudTask = task.trim()
     const extra = args.trim().split(/\s+/).filter(Boolean)
-    if (kind !== 'shell' && extra.length > 0) pane.extraArgs = extra
+    if (mode !== 'shell' && extra.length > 0) pane.extraArgs = extra
     const reply = needsFolder
       ? await run({ op: 'createWorkspace', cwd: cwd.trim(), pane, machine: machine?.id })
       : await run({ op: 'createTab', workspace, pane })
@@ -154,14 +159,19 @@ function NewPane({ workspace, initialKind, machine }: { workspace?: number; init
         <span>Start with</span>
         <div className="segmented">
           {KINDS.filter((k) => !machine || k !== 'cloud').map((k) => (
-            <button type="button" key={k} className={k === kind ? 'on' : ''} onClick={() => setKind(k)}>
+            <button type="button" key={k} className={!other && k === kind ? 'on' : ''} onClick={() => (setKind(k), setAgent(''))}>
               <KindIcon kind={k} /> {KIND_LABEL[k]}
             </button>
           ))}
+          {!machine && agents.length > 0 && (
+            <button type="button" className={other ? 'on' : ''} onClick={() => setAgent(agent || (agents[0]?.label ?? ''))}>
+              <KindIcon kind="agent" /> Other agent
+            </button>
+          )}
         </div>
       </div>
 
-      {kind === 'cloud' && (
+      {mode === 'cloud' && (
         <label>
           <span>Task</span>
           <textarea
@@ -179,7 +189,7 @@ function NewPane({ workspace, initialKind, machine }: { workspace?: number; init
         </label>
       )}
 
-      {kind === 'claude' && (
+      {mode === 'claude' && (
         <label className="check">
           <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
           <span>
@@ -188,12 +198,26 @@ function NewPane({ workspace, initialKind, machine }: { workspace?: number; init
         </label>
       )}
 
-      {kind !== 'shell' && (
+      {other && (
+        <label>
+          <span>Agent</span>
+          <select value={agent} onChange={(e) => setAgent(e.target.value)}>
+            {agents.map((a) => (
+              <option key={a.label} value={a.label}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted small">Runs in a shell, which stays open when the agent exits.</span>
+        </label>
+      )}
+
+      {mode !== 'shell' && (
         <label>
           <span>
             Extra arguments <span className="muted">(optional)</span>
           </span>
-          <input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="--model opus" spellCheck={false} />
+          <input value={args} onChange={(e) => setArgs(e.target.value)} placeholder={other ? '' : '--model opus'} spellCheck={false} />
         </label>
       )}
 

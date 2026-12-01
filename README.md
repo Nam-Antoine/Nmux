@@ -52,7 +52,10 @@ for every agent (needs you, working, done, idle).
 - Other agents: run Codex, OpenCode, Gemini CLI, GitHub Copilot, Cursor Agent,
   Amp, Droid, Qwen Code and a dozen more in a shell pane and the pane is
   shown and tracked as that agent (needs you, working, done, idle) until it
-  exits. This works on this computer, not yet on machines. Any program can
+  exits. This works on this computer, not yet on machines. The new tab menu,
+  a workspace's right-click menu and the New tab and New workspace dialogs
+  ("Other agent") also start any of these that is installed: it runs in a
+  shell, which stays open when the agent exits. Any program can
   also report its own state with OSC 7501, the Program Status Protocol:
   `printf '\e]7501;state=blocked:app=my-agent\e\\'` (`working`, `blocked`,
   `error`, `idle`, `done`, and `clear` to stop reporting).

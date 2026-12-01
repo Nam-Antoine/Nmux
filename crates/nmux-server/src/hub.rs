@@ -7,7 +7,7 @@ use nmux_core::agents;
 use nmux_core::detect;
 use nmux_core::validate;
 use nmux_core::{AgentState, Created, Dir, MachineId, MachineStatus, PaneId, PaneKind, PaneSpec, PaneStatus, ShellClaude, State, WorkspaceId};
-use nmux_proto::{Event, Op, Reply, Snapshot};
+use nmux_proto::{AgentChoice, Event, Op, Reply, Snapshot};
 use tokio::sync::{broadcast, watch};
 
 use crate::cloud_id::CloudIdSniffer;
@@ -349,6 +349,13 @@ impl Hub {
                 let (diff, truncated) = git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.diff(&path, untracked)?;
                 Reply::Diff { diff, truncated }
             }
+            Op::ListAgents => Reply::Agents {
+                agents: nmux_core::agents::AGENTS
+                    .iter()
+                    .filter(|agent| launch::find_agent(agent.label, &self.config.env).is_some())
+                    .map(|agent| AgentChoice { label: agent.label.to_string(), name: agent.name.to_string() })
+                    .collect(),
+            },
             Op::GitWorktrees { workspace } => {
                 let (cwd, target) = self.workspace_place(workspace)?;
                 Reply::Worktrees { worktrees: git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.worktrees()? }
@@ -413,6 +420,7 @@ impl Hub {
             | Op::ListMachinePorts { .. }
             | Op::GitChanges { .. }
             | Op::GitDiff { .. }
+            | Op::ListAgents
             | Op::GitWorktrees { .. }
             | Op::AddWorktree { .. }
             | Op::RemoveWorktree { .. }
@@ -662,6 +670,9 @@ impl Hub {
             if raw.cwd.is_some() || raw.teleport.is_some() {
                 return Err("a pane on another machine opens in its workspace folder".into());
             }
+            if raw.agent.is_some() {
+                return Err("other agents start only in workspaces on this computer for now; open a shell and run it there".into());
+            }
         }
         let spec = validate::pane_spec(raw).map_err(|r| r.0)?;
         if let Some(cwd) = &spec.cwd {
@@ -762,6 +773,7 @@ impl Hub {
         let Some(pane) = inner.state.panes.get(&id) else { return };
         let mut env = launch::pane_env(&self.config.env, id);
         env.insert("NMUX_DATA_DIR".into(), self.config.data_dir.to_string_lossy().into_owned());
+        let mut missing: Option<String> = None;
         let far = pane.machine.map(|m| inner.state.machine(m).map(|m| m.target.clone()));
         let command = match (&far, pane.kind) {
             (Some(target), kind) => {
@@ -790,7 +802,16 @@ impl Hub {
                 &env,
             ),
             (None, PaneKind::Cloud) => launch::cloud(pane.cloud_task.as_deref().unwrap_or_default(), &pane.extra_args, &env),
-            (None, PaneKind::Shell) => launch::shell(&env),
+            (None, PaneKind::Shell) => match pane.start_agent.as_deref() {
+                Some(agent) => match launch::find_agent(agent, &env) {
+                    Some(program) => launch::shell_running(&program, &pane.extra_args, &env),
+                    None => {
+                        missing = Some(format!("{} is not installed here, or not on PATH, so this is a plain shell.", nmux_core::agents::name(agent).unwrap_or(agent)));
+                        launch::shell(&env)
+                    }
+                },
+                None => launch::shell(&env),
+            },
         };
         let kind = pane.kind;
         let cwd = if far.is_some() { self.config.data_dir.to_string_lossy().into_owned() } else { pane.cwd.clone() };
@@ -807,7 +828,7 @@ impl Hub {
         if rt.screen.seq > 0 {
             self.print(id, rt, "\x1bc");
         }
-        if let Some(notice) = &start.notice {
+        for notice in start.notice.iter().chain(missing.iter()) {
             self.print(id, rt, &format!("\x1b[2m[nmux] {notice}\x1b[0m\r\n"));
         }
 

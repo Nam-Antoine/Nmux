@@ -105,6 +105,31 @@ pub fn shell(env: &Env) -> Launch {
     }
 }
 
+pub fn find_agent(label: &str, env: &Env) -> Option<PathBuf> {
+    nmux_core::agents::commands(label).iter().filter(|name| !name.starts_with('.')).find_map(|name| find_on_path(name, env))
+}
+
+fn ps_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
+fn sh_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+pub fn shell_running(program: &Path, args: &[String], env: &Env) -> Launch {
+    let mut launch = shell(env);
+    let path = program.to_string_lossy();
+    if cfg!(windows) {
+        let line = std::iter::once(format!("& {}", ps_quote(&path))).chain(args.iter().map(|a| ps_quote(a))).collect::<Vec<_>>().join(" ");
+        launch.args.extend(["-NoExit".to_string(), "-Command".to_string(), line]);
+    } else {
+        let line = std::iter::once(sh_quote(&path)).chain(args.iter().map(|a| sh_quote(a))).collect::<Vec<_>>().join(" ");
+        launch.args = vec!["-l".into(), "-c".into(), format!("{line}; exec {} -l", sh_quote(&launch.file))];
+    }
+    launch
+}
+
 const NESTED_CLAUDE_MARKERS: &[&str] = &[
     "CLAUDECODE",
     "CLAUDE_PID",
@@ -166,6 +191,16 @@ pub fn is_dir(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_agent_runs_inside_a_shell_that_stays_open() {
+        let launch = shell_running(Path::new(r"C:\bin\it's\codex.cmd"), &["--model".into(), "o3".into()], &Env::new());
+        if cfg!(windows) {
+            assert_eq!(launch.args[1..], ["-NoExit", "-Command", r"& 'C:\bin\it''s\codex.cmd' '--model' 'o3'"]);
+        } else {
+            assert!(launch.args[2].ends_with("'--model' 'o3'; exec '/bin/bash' -l"), "{:?}", launch.args);
+        }
+    }
 
     fn env() -> Env {
         Env::new()

@@ -128,6 +128,8 @@ pub struct Pane {
     pub claude_cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_agent: Option<String>,
     pub created_at: u64,
 }
 
@@ -190,6 +192,8 @@ pub struct PaneSpec {
     pub cloud_task: Option<String>,
     #[serde(default)]
     pub teleport: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 impl PaneSpec {
@@ -202,6 +206,7 @@ impl PaneSpec {
             extra_args: Vec::new(),
             cloud_task: None,
             teleport: None,
+            agent: None,
         }
     }
 }
@@ -369,7 +374,7 @@ impl State {
         let id = PaneId(self.fresh_id());
         let name = spec.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| match spec.kind {
             PaneKind::Claude => "claude".to_string(),
-            PaneKind::Shell => "shell".to_string(),
+            PaneKind::Shell => spec.agent.clone().unwrap_or_else(|| "shell".to_string()),
             PaneKind::Cloud => spec
                 .cloud_task
                 .as_deref()
@@ -396,6 +401,7 @@ impl State {
             runs_claude: false,
             claude_cwd: None,
             agent_kind: None,
+            start_agent: spec.agent,
             created_at: now,
         }
     }

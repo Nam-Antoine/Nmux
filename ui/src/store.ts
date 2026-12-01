@@ -3,7 +3,7 @@ import { call, notify, onConnected, onDisconnected, onFileDrop, onServerEvent, s
 import { terminals } from './terminals'
 import { dress } from './themes'
 import { chime } from './sound'
-import type { AgentState, Forward, Machine, Pane, PaneId, PaneKind, State, Tab, Workspace } from './types'
+import type { AgentChoice, AgentState, Forward, Machine, Pane, PaneId, PaneKind, State, Tab, Workspace } from './types'
 
 export type Dialog =
   | { type: 'workspace'; machine?: number }
@@ -39,6 +39,7 @@ export interface Store {
   prefix: boolean
   toast: string | null
   toastAction: ToastAction | null
+  agents: AgentChoice[]
 }
 
 let store: Store = {
@@ -52,7 +53,8 @@ let store: Store = {
   forwards: [],
   prefix: false,
   toast: null,
-  toastAction: null
+  toastAction: null,
+  agents: []
 }
 
 const listeners = new Set<() => void>()
@@ -132,6 +134,14 @@ function checkMachines(): void {
   }
 }
 
+export function loadAgents(): void {
+  call({ op: 'listAgents' })
+    .then((reply) => {
+      if (reply.kind === 'agents') update({ agents: reply.agents })
+    })
+    .catch(() => {})
+}
+
 async function refresh(): Promise<void> {
   try {
     const reply = await call({ op: 'getState' })
@@ -142,6 +152,7 @@ async function refresh(): Promise<void> {
     if (forwards.kind === 'forwards') update({ forwards: forwards.forwards })
     void call({ op: 'setWindowVisible', visible: !document.hidden })
     checkMachines()
+    loadAgents()
   } catch (err) {
     update({ connected: false, problem: String(err) })
   }

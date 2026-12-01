@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sure } from '../api'
-import { rollup, run, trustMachine, update, useStore, workspacePanes } from '../store'
+import { loadAgents, rollup, run, trustMachine, update, useStore, workspacePanes } from '../store'
 import type { AgentState, Machine, Pane, Workspace } from '../types'
 import { Avatar, BranchIcon, Chevron, Clock, Close, FilesIcon, Keyboard, Pencil, PortsIcon, KindIcon, Monitor, Play, Plus, Search, ServerIcon, SidebarIcon, shownKind, Sliders, StateDot } from './icons'
 import { ContextMenu } from './ContextMenu'
@@ -40,6 +40,7 @@ function WorkspaceRow({ ws, active }: { ws: Workspace; active: boolean }): React
       onDoubleClick={() => setRenaming(true)}
       onContextMenu={(e) => {
         e.preventDefault()
+        loadAgents()
         setMenu({ x: e.clientX, y: e.clientY })
       }}
       title={`n${ws.number} · ${ws.cwd}`}
@@ -52,6 +53,12 @@ function WorkspaceRow({ ws, active }: { ws: Workspace; active: boolean }): React
             <button onClick={() => void run({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell' } })}>
               <KindIcon kind="shell" /> New shell tab
             </button>
+            {!remote &&
+              s.agents.map((agent) => (
+                <button key={agent.label} onClick={() => void run({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell', agent: agent.label } })}>
+                  <KindIcon kind="agent" /> New {agent.name} tab
+                </button>
+              ))}
             <button onClick={() => setRenaming(true)}>
               <Pencil /> Rename
             </button>

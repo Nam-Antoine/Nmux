@@ -129,6 +129,9 @@ pub fn pane_spec(raw: &PaneSpec) -> Result<PaneSpec, Rejected> {
     spec.extra_args = extra_args(&raw.extra_args)?;
     spec.skip_permissions = raw.skip_permissions;
 
+    if raw.agent.is_some() && raw.kind != PaneKind::Shell {
+        return reject("only a shell pane starts another agent");
+    }
     match raw.kind {
         PaneKind::Cloud => {
             let Some(task) = raw.cloud_task.as_deref() else { return reject("a cloud pane needs a task") };
@@ -144,8 +147,14 @@ pub fn pane_spec(raw: &PaneSpec) -> Result<PaneSpec, Rejected> {
             spec.teleport = raw.teleport.as_deref().map(cloud_session_id).transpose()?;
         }
         PaneKind::Shell => {
-            if raw.cloud_task.is_some() || raw.teleport.is_some() || raw.skip_permissions || !raw.extra_args.is_empty() {
+            if raw.cloud_task.is_some() || raw.teleport.is_some() || raw.skip_permissions {
                 return reject("a shell pane takes no Claude options");
+            }
+            match raw.agent.as_deref() {
+                Some(agent) if crate::agents::name(agent).is_some() => spec.agent = Some(agent.to_string()),
+                Some(agent) => return reject(format!("{agent} is not an agent Nmux knows")),
+                None if !raw.extra_args.is_empty() => return reject("a shell pane takes no extra arguments"),
+                None => {}
             }
         }
     }
@@ -155,6 +164,22 @@ pub fn pane_spec(raw: &PaneSpec) -> Result<PaneSpec, Rejected> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shell_pane_can_start_a_known_agent() {
+        let mut raw = PaneSpec::new(PaneKind::Shell);
+        raw.agent = Some("codex".into());
+        raw.extra_args = vec!["--full-auto".into()];
+        let spec = pane_spec(&raw).unwrap();
+        assert_eq!((spec.agent.as_deref(), spec.extra_args.len()), (Some("codex"), 1));
+        raw.agent = Some("nobody".into());
+        assert!(pane_spec(&raw).is_err());
+        raw.agent = None;
+        assert!(pane_spec(&raw).is_err(), "a plain shell takes no arguments");
+        let mut claude = PaneSpec::new(PaneKind::Claude);
+        claude.agent = Some("codex".into());
+        assert!(pane_spec(&claude).is_err());
+    }
 
     #[test]
     fn names() {

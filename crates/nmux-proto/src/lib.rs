@@ -126,6 +126,7 @@ pub enum Op {
     GitChanges { workspace: WorkspaceId },
     GitDiff { workspace: WorkspaceId, path: String, untracked: bool },
     Explain { pane: PaneId },
+    ListAgents,
     GitWorktrees { workspace: WorkspaceId },
     AddWorktree {
         workspace: WorkspaceId,
@@ -181,9 +182,17 @@ pub enum Reply {
     Changes { changes: GitChanges },
     Diff { diff: String, truncated: bool },
     Worktrees { worktrees: Vec<Worktree> },
+    Agents { agents: Vec<AgentChoice> },
     Text { text: String },
     Forwards { forwards: Vec<Forward> },
     SshHosts { hosts: Vec<SshHost> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChoice {
+    pub label: String,
+    pub name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

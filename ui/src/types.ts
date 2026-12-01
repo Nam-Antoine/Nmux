@@ -56,6 +56,7 @@ export interface Pane {
   machine?: MachineId
   runsClaude?: boolean
   agentKind?: string
+  startAgent?: string
   createdAt: number
 }
 
@@ -92,6 +93,7 @@ export interface PaneSpec {
   skipPermissions?: boolean
   extraArgs?: string[]
   cloudTask?: string
+  agent?: string
 }
 
 export type Op =
@@ -145,6 +147,7 @@ export type Op =
   | { op: 'sendText'; pane: PaneId; text: string }
   | { op: 'gitChanges'; workspace: WorkspaceId }
   | { op: 'gitDiff'; workspace: WorkspaceId; path: string; untracked: boolean }
+  | { op: 'listAgents' }
   | { op: 'gitWorktrees'; workspace: WorkspaceId }
   | { op: 'addWorktree'; workspace: WorkspaceId; branch: string; base?: string }
   | { op: 'removeWorktree'; workspace: WorkspaceId; path: string; force: boolean }
@@ -230,8 +233,14 @@ export type Reply =
   | { kind: 'changes'; changes: GitChanges }
   | { kind: 'diff'; diff: string; truncated: boolean }
   | { kind: 'worktrees'; worktrees: Worktree[] }
+  | { kind: 'agents'; agents: AgentChoice[] }
   | { kind: 'forwards'; forwards: Forward[] }
   | { kind: 'sshHosts'; hosts: SshHost[] }
+
+export interface AgentChoice {
+  label: string
+  name: string
+}
 
 export interface SshHost {
   alias: string

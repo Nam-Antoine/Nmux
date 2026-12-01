@@ -141,6 +141,7 @@ fn may_wait(op: &Op) -> bool {
             | Op::ListMachinePorts { .. }
             | Op::GitChanges { .. }
             | Op::GitDiff { .. }
+            | Op::ListAgents
             | Op::GitWorktrees { .. }
             | Op::AddWorktree { .. }
             | Op::RemoveWorktree { .. }

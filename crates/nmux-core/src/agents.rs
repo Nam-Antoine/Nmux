@@ -60,6 +60,10 @@ pub fn name(label: &str) -> Option<&'static str> {
     AGENTS.iter().find(|a| a.label == label).map(|a| a.name)
 }
 
+pub fn commands(label: &str) -> &'static [&'static str] {
+    AGENTS.iter().find(|a| a.label == label).map(|a| a.names).unwrap_or(&[])
+}
+
 fn basename(path: &str) -> &str {
     path.rsplit(['/', '\\']).find(|part| !part.is_empty()).unwrap_or(path)
 }
