@@ -14,6 +14,7 @@ pub mod screen;
 pub mod serve;
 pub mod sshconfig;
 pub mod transcripts;
+pub mod worktree;
 
 use std::path::PathBuf;
 use std::sync::Arc;

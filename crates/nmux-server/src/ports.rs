@@ -142,22 +142,38 @@ pub struct ClaudeProcess {
     started: u64,
 }
 
-pub fn running_claude(system: &mut sysinfo::System, pane_roots: &HashMap<u32, PaneId>) -> HashMap<PaneId, ClaudeProcess> {
+#[derive(Default)]
+pub struct RunningAgents {
+    pub claude: HashMap<PaneId, ClaudeProcess>,
+    pub others: HashMap<PaneId, &'static str>,
+}
+
+pub fn running_agents(system: &mut sysinfo::System, pane_roots: &HashMap<u32, PaneId>) -> RunningAgents {
     let kind = sysinfo::ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::OnlyIfNotSet);
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, kind);
     let parents: HashMap<u32, u32> =
         system.processes().iter().filter_map(|(pid, p)| Some((pid.as_u32(), p.parent()?.as_u32()))).collect();
-    let mut found: HashMap<PaneId, ClaudeProcess> = HashMap::new();
-    for (pid, process) in system.processes().iter().filter(|(_, process)| is_claude(process)) {
-        let Some(pane) = owning_pane(pid.as_u32(), &parents, pane_roots) else { continue };
+    let mut found = RunningAgents::default();
+    let mut others: HashMap<PaneId, (u64, &'static str)> = HashMap::new();
+    for (pid, process) in system.processes() {
+        let args = || process.cmd().iter().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect::<Vec<String>>();
         let started = process.start_time();
-        if found.get(&pane).is_some_and(|first| first.started <= started) {
-            continue;
+        if is_claude(process) {
+            let Some(pane) = owning_pane(pid.as_u32(), &parents, pane_roots) else { continue };
+            if found.claude.get(&pane).is_some_and(|first| first.started <= started) {
+                continue;
+            }
+            let args = args();
+            let skip_permissions = args.iter().any(|arg| arg == "--dangerously-skip-permissions");
+            found.claude.insert(pane, ClaudeProcess { pid: pid.as_u32(), skip_permissions, extra_args: kept_options(&args), started });
+        } else if let Some(label) = nmux_core::agents::identify(&process.name().to_string_lossy(), &args()) {
+            let Some(pane) = owning_pane(pid.as_u32(), &parents, pane_roots) else { continue };
+            if !others.get(&pane).is_some_and(|first| first.0 <= started) {
+                others.insert(pane, (started, label));
+            }
         }
-        let args: Vec<String> = process.cmd().iter().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();
-        let skip_permissions = args.iter().any(|arg| arg == "--dangerously-skip-permissions");
-        found.insert(pane, ClaudeProcess { pid: pid.as_u32(), skip_permissions, extra_args: kept_options(&args), started });
     }
+    found.others = others.into_iter().filter(|(pane, _)| !found.claude.contains_key(pane)).map(|(pane, (_, label))| (pane, label)).collect();
     found
 }
 

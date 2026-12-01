@@ -1,12 +1,16 @@
+use crate::agents::{parse_report, Report};
 use crate::model::Detected;
 
 const ESC: char = '\x1b';
 const BEL: char = '\x07';
 const MAX_PENDING: usize = 1024;
+const MAX_PROGRESS: usize = 256;
 
 #[derive(Default)]
 pub struct TitleWatcher {
     pending: String,
+    pub progress: Option<String>,
+    pub report: Option<Report>,
 }
 
 impl TitleWatcher {
@@ -33,6 +37,10 @@ impl TitleWatcher {
             let osc = &body[..end];
             if let Some(t) = osc.strip_prefix("0;").or_else(|| osc.strip_prefix("2;")) {
                 title = Some(t.to_string());
+            } else if let Some(progress) = osc.strip_prefix("9;") {
+                self.progress = Some(progress.chars().filter(|c| !c.is_control()).take(MAX_PROGRESS).collect());
+            } else if let Some(report) = osc.strip_prefix("7501;").and_then(parse_report) {
+                self.report = report;
             }
             rest = &body[end + skip..];
         }
@@ -131,6 +139,18 @@ mod tests {
         let mut w = TitleWatcher::default();
         assert_eq!(w.push(&format!("\x1b]0;{}", "x".repeat(5000))), None);
         assert_eq!(w.push("\x07\x1b]0;✳ ok\x07"), Some("✳ ok".to_string()));
+    }
+
+    #[test]
+    fn progress_and_status_reports_are_kept() {
+        let mut w = TitleWatcher::default();
+        assert_eq!(w.push("\x1b]9;4;3;\x07\x1b]7501;state=blocked:app=my-agent\x1b\\"), None);
+        assert_eq!(w.progress.as_deref(), Some("4;3;"));
+        assert_eq!(w.report, Some(Report { state: Detected::Blocked, app: "my-agent".into() }));
+        w.push("\x1b]7501;state=nonsense\x07");
+        assert!(w.report.is_some(), "a report that cannot be read changes nothing");
+        w.push("\x1b]7501;state=clear\x07");
+        assert_eq!(w.report, None);
     }
 
     #[test]

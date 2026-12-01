@@ -368,7 +368,7 @@ impl Cli {
             "pane_active" => flag(tab.focused == at.pane),
             "pane_title" => pane.name.clone(),
             "pane_current_path" => pane.cwd.clone(),
-            "pane_current_command" => format!("{:?}", pane.shown_kind()).to_lowercase(),
+            "pane_current_command" => pane.kind_label(),
             "pane_state" => pane_state(pane),
             "pane_dead" => flag(pane.status == PaneStatus::Exited),
             _ => String::new(),

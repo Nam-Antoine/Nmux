@@ -49,6 +49,26 @@ for every agent (needs you, working, done, idle).
   conversation.
 - What was running when Nmux shut down starts again when it opens: Claude
   panes resume their conversations, shells open in their folders.
+- Other agents: run Codex, OpenCode, Gemini CLI, GitHub Copilot, Cursor Agent,
+  Amp, Droid, Qwen Code and a dozen more in a shell pane and the pane is
+  shown and tracked as that agent (needs you, working, done, idle) until it
+  exits. This works on this computer, not yet on machines. Any program can
+  also report its own state with OSC 7501, the Program Status Protocol:
+  `printf '\e]7501;state=blocked:app=my-agent\e\\'` (`working`, `blocked`,
+  `error`, `idle`, `done`, and `clear` to stop reporting).
+- Jump: `Ctrl+B` `a` lists every pane in every workspace. Type to search by
+  name, agent, tab, workspace or folder, `Tab` to filter by state, `Enter` to
+  go there.
+- Copy mode: `Ctrl+B` `[` moves a cursor through the pane's history with the
+  keyboard: `h j k l`, `w b e`, `0 ^ $`, `g G`, `{ }`, `PageUp`/`PageDown`,
+  `Ctrl+U`/`Ctrl+D`. `/` and `?` search (case matters only if you type a
+  capital), `n`/`N` repeat. `v` or `Space` selects, `V` selects lines, `y` or
+  `Enter` copies and leaves, `q` or `Esc` leaves.
+- Worktrees: right-click a workspace, "Worktrees…". Create a checkout of a
+  new or existing branch in `~/.nmux/worktrees/<repo>/<branch>` and open it as
+  a workspace, go to one that is open, or remove one. Removing deletes the
+  folder with `git worktree remove` and keeps the branch; it asks again
+  before discarding uncommitted work.
 - Keyboard: `Ctrl+B` then a key (`?` lists them). Everything is on the mouse too.
 
 ## nc: talk to panes from a terminal
@@ -123,8 +143,10 @@ bash scripts/dist-rs.sh        # installer in target/release/bundle/nsis/
 `~/.claude/projects`.
 
 Windows 11 is the tested platform. The earlier Electron version is in the git
-history before commit `08d4b32`. Agent detection rules are a reduced port of
-Herdr's (Apache-2.0).
+history before commit `08d4b32`. Claude Code's detection rules are a reduced
+port of Herdr's, and the other agents' rule files in
+`crates/nmux-core/manifests` are Herdr's own, read by a reduced port of its
+engine (Apache-2.0, licence in that folder).
 
 ## License
 

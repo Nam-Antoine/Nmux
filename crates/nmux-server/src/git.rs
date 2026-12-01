@@ -19,7 +19,7 @@ pub struct Repo<'a> {
 }
 
 impl Repo<'_> {
-    fn local(&self, args: &[&str]) -> Result<std::process::Output, String> {
+    pub(crate) fn local(&self, args: &[&str]) -> Result<std::process::Output, String> {
         let git = find_on_path("git", self.env).ok_or("git is not installed")?;
         let mut command = Command::new(git);
         command.arg("-C").arg(self.cwd).args(["-c", "core.quotepath=off"]).args(args).env_clear().envs(self.env);

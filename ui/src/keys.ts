@@ -1,4 +1,5 @@
 import { send } from './api'
+import { terminals } from './terminals'
 import { activeTab, activeWorkspace, getStore, run, togglePanel, undoLast, update } from './store'
 import type { PaneSpec, Side } from './types'
 
@@ -12,10 +13,12 @@ export const BINDINGS: Array<[string, string]> = [
   ['h j k l / arrows', 'Move between panes'],
   ['H J K L', 'Resize the focused pane'],
   ['z', 'Zoom the focused pane'],
+  ['[', 'Copy mode: move, search and copy with the keyboard'],
   ['x', 'Close pane'],
   ['X', 'Close tab'],
   ['n / p', 'Next / previous tab'],
   ['1–9', 'Jump to tab'],
+  ['a', 'Jump to any pane or agent'],
   ['w', 'Next workspace'],
   ['N', 'New workspace'],
   ['b', 'Toggle sidebar'],
@@ -83,6 +86,7 @@ export function handleKey(ev: KeyboardEvent): boolean {
   if (key === 'Escape') return true
   if (key === '?') return update({ dialog: { type: 'help' } }), true
   if (key === 'N') return update({ dialog: { type: 'workspace' } }), true
+  if (key === 'a') return update({ dialog: { type: 'goto' } }), true
   if (key === 'b') return update({ sidebarOpen: !s.sidebarOpen }), true
   if (key === 'f') return togglePanel('files'), true
   if (key === 'o') return togglePanel('ports'), true
@@ -96,6 +100,7 @@ export function handleKey(ev: KeyboardEvent): boolean {
   else if (key === 'V') void run({ op: 'splitPane', target: pane, dir: 'right', pane: claude })
   else if (key === '_') void run({ op: 'splitPane', target: pane, dir: 'down', pane: claude })
   else if (key === 'z') void run({ op: 'toggleZoom', pane })
+  else if (key === '[') terminals.copyMode(pane)
   else if (key === 'x') void run({ op: 'closePane', pane })
   else if (key === 'X') void run({ op: 'closeTab', tab: tab.id })
   else if (key === 'n' || key === 'p') {

@@ -1,3 +1,4 @@
+use nmux_core::agents::Report;
 use nmux_core::detect::TitleWatcher;
 
 pub const DEFAULT_COLS: u16 = 120;
@@ -51,6 +52,20 @@ impl Screen {
         }
         self.seq += 1;
         text
+    }
+
+    pub fn progress(&self) -> &str {
+        self.titles.progress.as_deref().unwrap_or_default()
+    }
+
+    pub fn report(&self) -> Option<&Report> {
+        self.titles.report.as_ref()
+    }
+
+    pub fn forget_signals(&mut self) {
+        self.title = None;
+        self.titles.progress = None;
+        self.titles.report = None;
     }
 
     pub fn cursor(&self) -> (u16, u16) {

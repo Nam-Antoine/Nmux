@@ -6,6 +6,8 @@ import { run, trustMachine, update, useStore } from '../store'
 import { APP_FONTS, PANE_FONTS, THEMES, installed } from '../themes'
 import type { DirEntry, Machine, PaneKind, PaneSpec, SshHost } from '../types'
 import { Check, FolderIcon, KIND_LABEL, KindIcon, ServerIcon, Up } from './icons'
+import { Goto } from './Goto'
+import { Worktrees } from './Worktrees'
 import { PathInput } from './PathInput'
 
 const KINDS: PaneKind[] = ['claude', 'shell', 'cloud']
@@ -490,6 +492,10 @@ export function Dialogs(): React.JSX.Element | null {
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && update({ dialog: null })}>
       {dialog.type === 'help' ? (
         <Help />
+      ) : dialog.type === 'worktrees' ? (
+        <Worktrees workspace={dialog.workspace} />
+      ) : dialog.type === 'goto' ? (
+        <Goto />
       ) : dialog.type === 'settings' ? (
         <Settings />
       ) : dialog.type === 'machine' ? (

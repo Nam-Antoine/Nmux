@@ -3,7 +3,7 @@ import { appWindow, openCloudUrl, sure } from '../api'
 import { activeTab, activeWorkspace, leaves, paneAddress, rollup, run, tabLabel, togglePanel, update, useStore } from '../store'
 import { terminals } from '../terminals'
 import type { LayoutNode, Op, Pane, PaneId, Side, Tab, Workspace } from '../types'
-import { BranchIcon, Close, FilesIcon, FolderIcon, KIND_LABEL, KindIcon, Monitor, Play, Plus, ServerIcon, PortsIcon, SidebarIcon, shownKind, SplitDown, SplitRight, StateDot, WinClose, WinMax, WinMin, Zoom } from './icons'
+import { BranchIcon, Close, FilesIcon, FolderIcon, kindLabel, KindIcon, Monitor, Play, Plus, ServerIcon, PortsIcon, SidebarIcon, shownKind, SplitDown, SplitRight, StateDot, WinClose, WinMax, WinMin, Zoom } from './icons'
 import { ContextMenu } from './ContextMenu'
 import { InlineEdit } from './InlineEdit'
 import { SidePanel } from './SidePanel'
@@ -365,7 +365,7 @@ function PaneView({ id, focused, solo }: { id: PaneId; focused: boolean; solo: b
           </ContextMenu>
         )}
         <KindIcon kind={shownKind(pane)} />
-        <span className="pane-kind">{KIND_LABEL[shownKind(pane)]}</span>
+        <span className="pane-kind">{kindLabel(pane)}</span>
         <span className="pane-cwd">{pane.cwd}</span>
         {address && (
           <span className="pane-address" title={`Other panes reach this one with: nc send ${address} "…"`}>

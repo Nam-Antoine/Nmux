@@ -125,6 +125,14 @@ pub enum Op {
     ListMachinePorts { machine: MachineId },
     GitChanges { workspace: WorkspaceId },
     GitDiff { workspace: WorkspaceId, path: String, untracked: bool },
+    GitWorktrees { workspace: WorkspaceId },
+    AddWorktree {
+        workspace: WorkspaceId,
+        branch: String,
+        #[serde(default)]
+        base: Option<String>,
+    },
+    RemoveWorktree { workspace: WorkspaceId, path: String, force: bool },
     ListForwards,
     #[serde(rename_all = "camelCase")]
     StartForward { host: String, remote_port: u16, local_port: Option<u16> },
@@ -171,6 +179,7 @@ pub enum Reply {
     Ports { ports: Vec<ListeningPort> },
     Changes { changes: GitChanges },
     Diff { diff: String, truncated: bool },
+    Worktrees { worktrees: Vec<Worktree> },
     Forwards { forwards: Vec<Forward> },
     SshHosts { hosts: Vec<SshHost> },
 }
@@ -219,6 +228,15 @@ pub struct ChangedFile {
     pub added: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Worktree {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    pub main: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

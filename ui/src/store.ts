@@ -9,6 +9,8 @@ export type Dialog =
   | { type: 'machine' }
   | { type: 'tab'; workspace: number; kind: PaneKind }
   | { type: 'help' }
+  | { type: 'goto' }
+  | { type: 'worktrees'; workspace: number }
   | { type: 'settings' }
   | null
 

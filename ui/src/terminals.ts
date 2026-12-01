@@ -5,6 +5,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import { call, send } from './api'
+import { CopyMode } from './copymode'
 import { handleKey } from './keys'
 import { toast } from './store'
 import { paneLook } from './themes'
@@ -21,6 +22,7 @@ interface Entry {
   seq: number
   attachId: number
   observer: ResizeObserver
+  copy: CopyMode | null
 }
 
 const entries = new Map<PaneId, Entry>()
@@ -54,12 +56,24 @@ function create(pane: PaneId): Entry {
     pending: [],
     seq: 0,
     attachId: 0,
-    observer: new ResizeObserver(() => syncSize(pane, entry))
+    observer: new ResizeObserver(() => syncSize(pane, entry)),
+    copy: null
   }
 
+  const copy = new CopyMode(term, host, (text) => {
+    navigator.clipboard.writeText(text).then(
+      () => toast('Copied'),
+      () => toast('Could not copy: click the Nmux window first.')
+    )
+  })
+  entry.copy = copy
   term.attachCustomKeyEventHandler((ev) => {
-    if (ev.type !== 'keydown') return true
+    if (ev.type !== 'keydown') return !copy.active
     if (handleKey(ev)) return false
+    if (copy.active) {
+      copy.key(ev)
+      return false
+    }
     const key = ev.key.toLowerCase()
     if (ev.ctrlKey && key === 'c' && (ev.shiftKey || term.hasSelection())) {
       void navigator.clipboard.writeText(term.getSelection())
@@ -124,6 +138,7 @@ async function attach(pane: PaneId, entry: Entry): Promise<void> {
     const reply = await call({ op: 'attach', pane })
     if (id !== entry.attachId || reply.kind !== 'attached') return
     const { snapshot } = reply
+    entry.copy?.exit()
     entry.term.reset()
     entry.term.resize(snapshot.cols, snapshot.rows)
     entry.term.write(snapshot.data)
@@ -191,6 +206,12 @@ export const terminals = {
 
   focus(pane: PaneId): void {
     entries.get(pane)?.term.focus()
+  },
+
+  copyMode(pane: PaneId): void {
+    const entry = entries.get(pane)
+    entry?.copy?.enter()
+    entry?.term.focus()
   },
 
   output(pane: PaneId, seq: number, data: string): void {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sure } from '../api'
 import { rollup, run, trustMachine, update, useStore, workspacePanes } from '../store'
 import type { AgentState, Machine, Pane, Workspace } from '../types'
-import { Avatar, Chevron, Clock, Close, FilesIcon, Keyboard, Pencil, PortsIcon, KindIcon, Monitor, Play, Plus, Search, ServerIcon, SidebarIcon, shownKind, Sliders, StateDot } from './icons'
+import { Avatar, BranchIcon, Chevron, Clock, Close, FilesIcon, Keyboard, Pencil, PortsIcon, KindIcon, Monitor, Play, Plus, Search, ServerIcon, SidebarIcon, shownKind, Sliders, StateDot } from './icons'
 import { ContextMenu } from './ContextMenu'
 import { InlineEdit } from './InlineEdit'
 
@@ -55,6 +55,11 @@ function WorkspaceRow({ ws, active }: { ws: Workspace; active: boolean }): React
             <button onClick={() => setRenaming(true)}>
               <Pencil /> Rename
             </button>
+            {!remote && (
+              <button onClick={() => update({ dialog: { type: 'worktrees', workspace: ws.id } })}>
+                <BranchIcon /> Worktrees…
+              </button>
+            )}
             <button className="danger" onClick={close}>
               <Close /> Close workspace
             </button>

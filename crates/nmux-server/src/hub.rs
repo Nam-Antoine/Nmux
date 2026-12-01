@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use nmux_core::agents;
 use nmux_core::detect;
 use nmux_core::validate;
 use nmux_core::{AgentState, Created, Dir, MachineId, MachineStatus, PaneId, PaneKind, PaneSpec, PaneStatus, ShellClaude, State, WorkspaceId};
@@ -22,6 +23,7 @@ use crate::remote;
 use crate::sshconfig;
 use crate::screen::{Screen, DEFAULT_COLS, DEFAULT_ROWS};
 use crate::transcripts::{self, Transcript};
+use crate::worktree;
 
 pub struct Config {
     pub data_dir: PathBuf,
@@ -347,6 +349,23 @@ impl Hub {
                 let (diff, truncated) = git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.diff(&path, untracked)?;
                 Reply::Diff { diff, truncated }
             }
+            Op::GitWorktrees { workspace } => {
+                let (cwd, target) = self.workspace_place(workspace)?;
+                Reply::Worktrees { worktrees: git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.worktrees()? }
+            }
+            Op::AddWorktree { workspace, branch, base } => {
+                let (cwd, target) = self.workspace_place(workspace)?;
+                let root = worktree::root(&self.config.env).ok_or("could not find your home folder")?;
+                Reply::Path { path: git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.add_worktree(&branch, base.as_deref(), &root)? }
+            }
+            Op::RemoveWorktree { workspace, path, force } => {
+                let (cwd, target) = self.workspace_place(workspace)?;
+                if self.lock().state.workspaces.iter().any(|w| w.machine.is_none() && worktree::same_path(&w.cwd, &path)) {
+                    return Err("close the workspace that is open in that worktree first".into());
+                }
+                git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.remove_worktree(&path, force)?;
+                Reply::Done
+            }
             Op::ListForwards => Reply::Forwards { forwards: self.forwards.list() },
             Op::ListSshHosts => Reply::SshHosts { hosts: sshconfig::hosts(&self.config.env) },
             Op::StartForward { host, remote_port, local_port } => forwards(self.forwards.start(host.trim(), remote_port, local_port)?),
@@ -394,6 +413,9 @@ impl Hub {
             | Op::ListMachinePorts { .. }
             | Op::GitChanges { .. }
             | Op::GitDiff { .. }
+            | Op::GitWorktrees { .. }
+            | Op::AddWorktree { .. }
+            | Op::RemoveWorktree { .. }
             | Op::ListForwards
             | Op::ListSshHosts
             | Op::StartForward { .. }
@@ -766,7 +788,7 @@ impl Hub {
         rt.retry_at = None;
         rt.ended_at = None;
         rt.sniffer = (kind == PaneKind::Cloud).then(CloudIdSniffer::default);
-        rt.screen.title = None;
+        rt.screen.forget_signals();
         if rt.screen.seq > 0 {
             self.print(id, rt, "\x1bc");
         }
@@ -899,8 +921,8 @@ impl Hub {
         if roots.is_empty() {
             return;
         }
-        let found = ports::running_claude(&mut self.processes.lock().unwrap_or_else(|poisoned| poisoned.into_inner()), &roots);
-        let found: HashMap<PaneId, ShellClaude> = found.into_iter().map(|(pane, process)| (pane, self.shell_claude(&process))).collect();
+        let running = ports::running_agents(&mut self.processes.lock().unwrap_or_else(|poisoned| poisoned.into_inner()), &roots);
+        let found: HashMap<PaneId, ShellClaude> = running.claude.into_iter().map(|(pane, process)| (pane, self.shell_claude(&process))).collect();
         let mut inner = self.lock();
         let inner = &mut *inner;
         let mut changed = false;
@@ -910,7 +932,9 @@ impl Hub {
             if session.is_some_and(|session| inner.state.set_claude_session(*id, session)) {
                 changed = true;
             }
-            if inner.state.set_runs_claude(*id, found) {
+            let reported = inner.runtimes.get(id).and_then(|rt| rt.screen.report()).map(|report| reported_kind(&report.app));
+            let kind = running.others.get(id).copied().or(reported);
+            if inner.state.set_runs_claude(*id, found) | inner.state.set_agent_kind(*id, kind) {
                 changed = true;
                 if let Some(rt) = inner.runtimes.get_mut(id) {
                     rt.detect_dirty = true;
@@ -938,11 +962,21 @@ impl Hub {
                 if !std::mem::take(&mut rt.detect_dirty) || rt.process.is_none() {
                     continue;
                 }
-                let Some(pane) = inner.state.panes.get(id) else { continue };
-                if pane.shown_kind() != PaneKind::Claude {
-                    continue;
+                let report = rt.screen.report().map(|report| (report.state, reported_kind(&report.app)));
+                if let Some((_, kind)) = report {
+                    changed |= inner.state.panes.get(id).is_some_and(|pane| pane.agent_kind.is_none()) && inner.state.set_agent_kind(*id, Some(kind));
                 }
-                let Some(detected) = detect::classify(rt.screen.title.as_deref(), &rt.screen.text()) else { continue };
+                let Some(pane) = inner.state.panes.get(id) else { continue };
+                let detected = match (report, pane.shown_kind(), &pane.agent_kind) {
+                    (Some((state, _)), _, _) => Some(state),
+                    (None, PaneKind::Claude, _) => detect::classify(rt.screen.title.as_deref(), &rt.screen.text()),
+                    (None, _, Some(kind)) => {
+                        let signals = agents::Signals { screen: &rt.screen.text(), title: rt.screen.title.as_deref().unwrap_or_default(), progress: rt.screen.progress() };
+                        agents::classify(kind, signals)
+                    }
+                    _ => None,
+                };
+                let Some(detected) = detected else { continue };
                 let before = pane.agent;
                 if inner.state.set_detected(*id, detected, inner.window_visible) {
                     changed = true;
@@ -990,6 +1024,14 @@ impl Hub {
                 eprintln!("[nmux] save failed: {err}");
             }
         }
+    }
+}
+
+fn reported_kind(app: &str) -> &str {
+    if app.is_empty() {
+        "agent"
+    } else {
+        app
     }
 }
 

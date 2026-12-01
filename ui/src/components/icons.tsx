@@ -103,7 +103,14 @@ export const WinClose = () => (
   <svg {...base} strokeWidth={1.1}><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
 )
 
-export function KindIcon({ kind }: { kind: PaneKind }): React.JSX.Element {
+export type ShownKind = PaneKind | 'agent'
+
+export function KindIcon({ kind }: { kind: ShownKind }): React.JSX.Element {
+  if (kind === 'agent') {
+    return (
+      <svg {...base} className="kind-icon agent"><rect x="3" y="5.2" width="10" height="7.6" rx="2" /><path d="M8 5.2V3M6.3 8.6v1.2M9.7 8.6v1.2" /><circle cx="8" cy="2.6" r=".5" /></svg>
+    )
+  }
   if (kind === 'shell') {
     return (
       <svg {...base} className="kind-icon shell"><rect x="2.2" y="2.7" width="11.6" height="10.6" rx="1.8" /><path d="M5 6.2l1.8 1.6L5 9.4M8.4 10h2.4" /></svg>
@@ -124,9 +131,39 @@ export function KindIcon({ kind }: { kind: PaneKind }): React.JSX.Element {
   )
 }
 
-export const shownKind = (pane: Pane): PaneKind => (pane.runsClaude ? 'claude' : pane.kind)
+export const shownKind = (pane: Pane): ShownKind => (pane.runsClaude ? 'claude' : pane.kind === 'shell' && pane.agentKind ? 'agent' : pane.kind)
 
 export const KIND_LABEL: Record<PaneKind, string> = { claude: 'Claude Code', shell: 'Shell', cloud: 'Cloud' }
+
+const AGENT_NAMES: Record<string, string> = {
+  amp: 'Amp',
+  agy: 'Antigravity',
+  cline: 'Cline',
+  codex: 'Codex',
+  cursor: 'Cursor Agent',
+  devin: 'Devin',
+  droid: 'Droid',
+  gemini: 'Gemini CLI',
+  copilot: 'GitHub Copilot',
+  grok: 'Grok',
+  hermes: 'Hermes',
+  kilo: 'Kilo Code',
+  kimi: 'Kimi Code',
+  kiro: 'Kiro',
+  letta: 'Letta Code',
+  maki: 'Maki',
+  muse: 'Muse',
+  opencode: 'OpenCode',
+  pi: 'Pi',
+  qodercli: 'Qoder',
+  qwen: 'Qwen Code',
+  agent: 'Agent'
+}
+
+export function kindLabel(pane: Pane): string {
+  const kind = shownKind(pane)
+  return kind === 'agent' ? (AGENT_NAMES[pane.agentKind ?? ''] ?? pane.agentKind ?? 'Agent') : KIND_LABEL[kind]
+}
 
 const STATE_TITLE: Record<AgentState, string> = {
   blocked: 'Needs your answer',

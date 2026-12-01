@@ -126,6 +126,8 @@ pub struct Pane {
     pub runs_claude: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claude_cwd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_kind: Option<String>,
     pub created_at: u64,
 }
 
@@ -138,7 +140,21 @@ pub struct ShellClaude {
 }
 
 impl Pane {
+    pub fn is_agent(&self) -> bool {
+        self.shown_kind() != PaneKind::Shell || self.agent_kind.is_some()
+    }
+
+    pub fn kind_label(&self) -> String {
+        match (&self.agent_kind, self.shown_kind()) {
+            (Some(kind), PaneKind::Shell) => kind.clone(),
+            (_, PaneKind::Claude) => "claude".to_string(),
+            (_, PaneKind::Shell) => "shell".to_string(),
+            (_, PaneKind::Cloud) => "cloud".to_string(),
+        }
+    }
+
     fn keep_claude(&mut self) {
+        self.agent_kind = None;
         let cwd = self.claude_cwd.take();
         if std::mem::take(&mut self.runs_claude) && self.claude_session_id.is_some() {
             self.kind = PaneKind::Claude;
@@ -365,6 +381,7 @@ impl State {
             machine,
             runs_claude: false,
             claude_cwd: None,
+            agent_kind: None,
             created_at: now,
         }
     }
@@ -631,7 +648,7 @@ impl State {
     pub fn set_detected(&mut self, pane: PaneId, detected: Detected, window_visible: bool) -> bool {
         let seen = window_visible && self.is_in_view(pane);
         let Some(p) = self.panes.get_mut(&pane) else { return false };
-        if p.shown_kind() == PaneKind::Shell || p.status == PaneStatus::Exited {
+        if !p.is_agent() || p.status == PaneStatus::Exited {
             return false;
         }
         let next = match detected {
@@ -673,6 +690,7 @@ impl State {
         p.exit_code = None;
         p.agent = AgentState::Unknown;
         p.runs_claude = false;
+        p.agent_kind = None;
         true
     }
 
@@ -701,7 +719,22 @@ impl State {
         p.claude_cwd = found.cwd;
         p.skip_permissions = found.skip_permissions;
         p.extra_args = found.extra_args;
+        if p.runs_claude {
+            p.agent_kind = None;
+        }
         *p != before
+    }
+
+    pub fn set_agent_kind(&mut self, pane: PaneId, kind: Option<&str>) -> bool {
+        let Some(p) = self.panes.get_mut(&pane).filter(|p| p.kind == PaneKind::Shell && p.status == PaneStatus::Running && !p.runs_claude) else {
+            return false;
+        };
+        if p.agent_kind.as_deref() == kind {
+            return false;
+        }
+        p.agent_kind = kind.map(str::to_string);
+        p.agent = AgentState::Unknown;
+        true
     }
 
     pub fn tab_state(&self, tab: &Tab) -> AgentState {
@@ -1092,6 +1125,13 @@ mod tests {
         let p = &s.panes[&c.pane];
         assert_eq!((p.shown_kind(), p.agent, &p.claude_session_id, p.skip_permissions), (PaneKind::Shell, AgentState::Unknown, &None, false));
 
+        assert!(s.set_agent_kind(c.pane, Some("codex")) && !s.set_agent_kind(c.pane, Some("codex")));
+        assert!(s.set_detected(c.pane, Detected::Working, true), "another agent in a shell is tracked too");
+        assert_eq!((s.panes[&c.pane].shown_kind(), s.panes[&c.pane].agent), (PaneKind::Shell, AgentState::Working));
+        assert!(s.set_agent_kind(c.pane, None));
+        assert_eq!(s.panes[&c.pane].agent, AgentState::Unknown);
+        assert!(!s.set_detected(c.pane, Detected::Working, true));
+        s.set_agent_kind(c.pane, Some("codex"));
         assert!(!s.set_claude_session(c.pane, "new".into()), "only a claude pane follows its conversation");
         s.set_runs_claude(c.pane, found());
         s.set_runs_claude(c.pane, Some(ShellClaude::default()));

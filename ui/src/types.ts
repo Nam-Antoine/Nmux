@@ -53,6 +53,7 @@ export interface Pane {
   teleportedFrom?: string
   machine?: MachineId
   runsClaude?: boolean
+  agentKind?: string
   createdAt: number
 }
 
@@ -142,6 +143,9 @@ export type Op =
   | { op: 'sendText'; pane: PaneId; text: string }
   | { op: 'gitChanges'; workspace: WorkspaceId }
   | { op: 'gitDiff'; workspace: WorkspaceId; path: string; untracked: boolean }
+  | { op: 'gitWorktrees'; workspace: WorkspaceId }
+  | { op: 'addWorktree'; workspace: WorkspaceId; branch: string; base?: string }
+  | { op: 'removeWorktree'; workspace: WorkspaceId; path: string; force: boolean }
   | { op: 'listForwards' }
   | { op: 'startForward'; host: string; remotePort: number; localPort?: number }
   | { op: 'stopForward'; forward: number }
@@ -170,6 +174,12 @@ export interface ChangedFile {
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
   added?: number
   removed?: number
+}
+
+export interface Worktree {
+  path: string
+  branch?: string
+  main: boolean
 }
 
 export interface GitChanges {
@@ -217,6 +227,7 @@ export type Reply =
   | { kind: 'ports'; ports: ListeningPort[] }
   | { kind: 'changes'; changes: GitChanges }
   | { kind: 'diff'; diff: string; truncated: boolean }
+  | { kind: 'worktrees'; worktrees: Worktree[] }
   | { kind: 'forwards'; forwards: Forward[] }
   | { kind: 'sshHosts'; hosts: SshHost[] }
 

@@ -1,3 +1,4 @@
+pub mod agents;
 pub mod detect;
 pub mod layout;
 pub mod model;
