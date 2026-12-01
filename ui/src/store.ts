@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { call, notify, onConnected, onDisconnected, onFileDrop, onServerEvent, sure } from './api'
 import { terminals } from './terminals'
 import { dress } from './themes'
+import { chime } from './sound'
 import type { AgentState, Forward, Machine, Pane, PaneId, PaneKind, State, Tab, Workspace } from './types'
 
 export type Dialog =
@@ -10,6 +11,7 @@ export type Dialog =
   | { type: 'tab'; workspace: number; kind: PaneKind }
   | { type: 'help' }
   | { type: 'goto' }
+  | { type: 'rename'; what: 'tab' | 'workspace'; id: number; value: string }
   | { type: 'worktrees'; workspace: number }
   | { type: 'settings' }
   | null
@@ -40,7 +42,7 @@ export interface Store {
 }
 
 let store: Store = {
-  state: { workspaces: [], panes: [], machines: [], settings: { textSize: 14, notify: true, skipPermissions: false, theme: 'dark', paneFont: '', appFont: '', awake: 'working' } },
+  state: { workspaces: [], panes: [], machines: [], settings: { textSize: 14, notify: true, skipPermissions: false, theme: 'dark', paneFont: '', appFont: '', awake: 'working', prefix: 'b', sound: true } },
   panes: new Map(),
   connected: false,
   problem: null,
@@ -152,8 +154,12 @@ export async function start(): Promise<void> {
     else if (event.event === 'forwards') update({ forwards: event.forwards })
     else if (event.event === 'attention') {
       const pane = store.panes.get(event.pane)
-      if (pane && store.state.settings.notify && (document.hidden || !document.hasFocus())) {
+      const away = document.hidden || !document.hasFocus()
+      if (pane && store.state.settings.sound) chime(event.blocked ? 'blocked' : 'done')
+      if (pane && store.state.settings.notify && away) {
         void notify(event.blocked ? 'Needs your answer' : 'Finished', pane.name)
+      } else if (pane && !away) {
+        toast(`${pane.name} ${event.blocked ? 'needs your answer' : 'finished'}`, { label: 'Go', run: () => void run({ op: 'focusPane', pane: pane.id }) })
       }
     }
   })

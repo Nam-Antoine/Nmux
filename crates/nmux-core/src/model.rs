@@ -252,11 +252,25 @@ pub struct Settings {
     pub pane_font: String,
     pub app_font: String,
     pub awake: String,
+    pub prefix: String,
+    pub sound: bool,
 }
+
+pub const PREFIX_KEYS: [&str; 3] = ["b", "a", "space"];
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { text_size: 14, notify: true, skip_permissions: false, theme: "dark".into(), pane_font: String::new(), app_font: String::new(), awake: "working".into() }
+        Settings {
+            text_size: 14,
+            notify: true,
+            skip_permissions: false,
+            theme: "dark".into(),
+            pane_font: String::new(),
+            app_font: String::new(),
+            awake: "working".into(),
+            prefix: "b".into(),
+            sound: true,
+        }
     }
 }
 
@@ -793,6 +807,9 @@ impl State {
         }
         if [&settings.theme, &settings.pane_font, &settings.app_font, &settings.awake].iter().any(|name| name.chars().count() > 64) {
             return Err(ModelError::Invalid("that name is too long"));
+        }
+        if !PREFIX_KEYS.contains(&settings.prefix.as_str()) {
+            return Err(ModelError::Invalid("the prefix key is Ctrl+B, Ctrl+A or Ctrl+Space"));
         }
         self.settings = settings;
         Ok(())

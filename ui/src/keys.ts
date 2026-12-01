@@ -1,33 +1,59 @@
-import { send } from './api'
+import { send, sure } from './api'
+import { shownKind } from './components/icons'
 import { terminals } from './terminals'
-import { activeTab, activeWorkspace, getStore, run, togglePanel, undoLast, update } from './store'
-import type { PaneSpec, Side } from './types'
+import { activeTab, activeWorkspace, getStore, leaves, run, tabLabel, togglePanel, undoLast, update } from './store'
+import type { PaneSpec, Settings, Side } from './types'
 
-export const BINDINGS: Array<[string, string]> = [
-  ['c', 'New Claude Code tab'],
-  ['s', 'New shell tab'],
-  ['v', 'Split right (shell)'],
-  ['-', 'Split down (shell)'],
-  ['V', 'Split right (Claude Code)'],
-  ['_', 'Split down (Claude Code)'],
-  ['h j k l / arrows', 'Move between panes'],
-  ['H J K L', 'Resize the focused pane'],
-  ['z', 'Zoom the focused pane'],
-  ['[', 'Copy mode: move, search and copy with the keyboard'],
-  ['x', 'Close pane'],
-  ['X', 'Close tab'],
-  ['n / p', 'Next / previous tab'],
-  ['1–9', 'Jump to tab'],
-  ['a', 'Jump to any pane or agent'],
-  ['w', 'Next workspace'],
-  ['N', 'New workspace'],
-  ['b', 'Toggle sidebar'],
-  ['f', 'Files panel'],
-  ['o', 'Ports panel'],
-  ['g', 'Changes panel'],
-  ['Ctrl+B', 'Send Ctrl+B to the pane'],
-  ['?', 'This help']
-]
+interface Prefix {
+  label: string
+  key: string
+  byte: string
+}
+
+const CTRL_B: Prefix = { label: 'Ctrl+B', key: 'b', byte: '\x02' }
+
+export const PREFIXES: Record<string, Prefix> = {
+  b: CTRL_B,
+  a: { label: 'Ctrl+A', key: 'a', byte: '\x01' },
+  space: { label: 'Ctrl+Space', key: ' ', byte: '\x00' }
+}
+
+export function prefixOf(settings: Settings): Prefix {
+  return PREFIXES[settings.prefix] ?? CTRL_B
+}
+
+export function bindings(prefix: string): Array<[string, string]> {
+  return [
+    ['c', 'New Claude Code tab'],
+    ['s', 'New shell tab'],
+    ['v', 'Split right (shell)'],
+    ['-', 'Split down (shell)'],
+    ['V', 'Split right (Claude Code)'],
+    ['_', 'Split down (Claude Code)'],
+    ['h j k l / arrows', 'Move between panes'],
+    ['H J K L', 'Resize the focused pane'],
+    ['z', 'Zoom the focused pane'],
+    ['[', 'Copy mode: move, search and copy with the keyboard'],
+    ['x', 'Close pane'],
+    ['X', 'Close tab'],
+    ['T', 'Rename tab'],
+    ['n / p', 'Next / previous tab'],
+    ['1–9', 'Jump to tab'],
+    ['a', 'Jump to any pane or agent'],
+    ['Alt+1–9', 'Jump to that agent, in workspace order'],
+    ['w', 'Next workspace'],
+    ['Shift+1–9', 'Jump to that workspace'],
+    ['N', 'New workspace'],
+    ['W', 'Rename workspace'],
+    ['D', 'Close workspace'],
+    ['b', 'Toggle sidebar'],
+    ['f', 'Files panel'],
+    ['o', 'Ports panel'],
+    ['g', 'Changes panel'],
+    [prefix, `Send ${prefix} to the pane`],
+    ['?', 'This help']
+  ]
+}
 
 const SIDES: Record<string, Side> = {
   h: 'left',
@@ -55,10 +81,12 @@ export function handleKey(ev: KeyboardEvent): boolean {
   const s = getStore()
   if (s.dialog) return false
   const key = ev.key
+  const prefix = prefixOf(s.state.settings)
+  const isPrefix = ev.ctrlKey && !ev.shiftKey && !ev.altKey && key.toLowerCase() === prefix.key
 
   if (!s.prefix) {
     const direct = key.toLowerCase()
-    if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && direct === 'b') {
+    if (isPrefix) {
       arm(true)
       return true
     }
@@ -78,12 +106,29 @@ export function handleKey(ev: KeyboardEvent): boolean {
   const tab = activeTab(s)
   const pane = tab?.focused
   const lower = key.toLowerCase()
+  const digit = /^Digit([1-9])$/.exec(ev.code)?.[1]
 
-  if (ev.ctrlKey && lower === 'b') {
-    if (pane !== undefined) send({ op: 'write', pane, data: '\x02' })
+  if (isPrefix) {
+    if (pane !== undefined) send({ op: 'write', pane, data: prefix.byte })
     return true
   }
   if (key === 'Escape') return true
+  if (digit && ev.altKey) {
+    const agents = s.state.workspaces
+      .flatMap((w) => w.tabs.flatMap((t) => leaves(t.layout)))
+      .filter((id) => {
+        const p = s.panes.get(id)
+        return p !== undefined && shownKind(p) !== 'shell'
+      })
+    const target = agents[Number(digit) - 1]
+    if (target !== undefined) void run({ op: 'focusPane', pane: target })
+    return true
+  }
+  if (digit && ev.shiftKey) {
+    const target = s.state.workspaces[Number(digit) - 1]
+    if (target) void run({ op: 'selectWorkspace', workspace: target.id })
+    return true
+  }
   if (key === '?') return update({ dialog: { type: 'help' } }), true
   if (key === 'N') return update({ dialog: { type: 'workspace' } }), true
   if (key === 'a') return update({ dialog: { type: 'goto' } }), true
@@ -103,7 +148,13 @@ export function handleKey(ev: KeyboardEvent): boolean {
   else if (key === '[') terminals.copyMode(pane)
   else if (key === 'x') void run({ op: 'closePane', pane })
   else if (key === 'X') void run({ op: 'closeTab', tab: tab.id })
-  else if (key === 'n' || key === 'p') {
+  else if (key === 'T') update({ dialog: { type: 'rename', what: 'tab', id: tab.id, value: tabLabel(s, tab, ws.tabs.indexOf(tab)) } })
+  else if (key === 'W') update({ dialog: { type: 'rename', what: 'workspace', id: ws.id, value: ws.name } })
+  else if (key === 'D') {
+    const running = ws.tabs.flatMap((t) => leaves(t.layout)).filter((id) => s.panes.get(id)?.status === 'running').length
+    const warn = running > 0 ? `Close "${ws.name}"? This stops ${running} running pane${running > 1 ? 's' : ''}.` : `Close "${ws.name}"?`
+    void sure(warn).then((yes) => (yes ? run({ op: 'closeWorkspace', workspace: ws.id }) : null))
+  } else if (key === 'n' || key === 'p') {
     const i = ws.tabs.findIndex((t) => t.id === tab.id)
     const next = ws.tabs[(i + (key === 'n' ? 1 : ws.tabs.length - 1)) % ws.tabs.length]
     if (next) void run({ op: 'selectTab', tab: next.id })

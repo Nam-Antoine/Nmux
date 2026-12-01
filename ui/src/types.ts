@@ -34,6 +34,8 @@ export interface Settings {
   paneFont: string
   appFont: string
   awake: string
+  prefix: string
+  sound: boolean
 }
 
 export interface Pane {

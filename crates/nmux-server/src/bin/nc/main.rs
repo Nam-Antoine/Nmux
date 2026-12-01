@@ -24,6 +24,13 @@ Panes
   kill <t>                    end its program
   rm <t>                      remove a stopped pane
   resume <t>                  start a stopped pane again
+  explain [t]                 why an agent pane has the state it shows
+  worktree list               git worktrees of this workspace (--in <t>)
+  worktree create <branch>    check a branch out in its own folder and open
+                              it as a workspace (--base <branch or commit>)
+  worktree open <branch>      open or go to an existing worktree
+  worktree remove <branch>    delete its folder, keep the branch (--force:
+                              even with uncommitted changes)
 
 Talk to programs
   send <t> <text>             paste text and press enter
@@ -67,7 +74,7 @@ A message sent from a pane to an agent starts with who sent it and how to reply.
 
 const FENCE: &str = "nc on this machine reaches only this machine's panes; allow more from the machine's menu in Nmux";
 
-const FLAGS_WITH_VALUE: [&str; 3] = ["--in", "--output", "--timeout"];
+const FLAGS_WITH_VALUE: [&str; 4] = ["--in", "--output", "--timeout", "--base"];
 
 fn fail<T>(why: impl Into<String>) -> Result<T, String> {
     Err(why.into())
@@ -191,6 +198,7 @@ impl Cli {
             | Op::ResizeSplit { pane: p, .. }
             | Op::BreakPane { pane: p }
             | Op::RenamePane { pane: p, .. }
+            | Op::Explain { pane: p }
             | Op::ToggleZoom { pane: p } => pane(p),
             Op::MovePane { pane: a, target: b, .. } | Op::SwapPanes { a, b } => pane(a) && pane(b),
             Op::RenameTab { tab: t, .. } | Op::CloseTab { tab: t } | Op::SelectTab { tab: t } => tab(t),
@@ -222,6 +230,63 @@ impl Cli {
             Some(a) => self.state.resolve(a),
             None => self.me().ok_or_else(|| "say which pane: an address like n8 (see: nc ls)".to_string()),
         }
+    }
+
+    async fn worktree(&mut self, args: &Args) -> Result<(), String> {
+        let home = match args.value("--in") {
+            Some(address) => self.state.resolve(address)?,
+            None => self.me().ok_or("say which workspace with --in <t>: this is not running inside an Nmux pane")?,
+        };
+        let workspace = self.state.workspaces.iter().find(|w| w.panes().contains(&home)).map(|w| w.id).ok_or("no such workspace")?;
+        let Reply::Worktrees { worktrees } = self.call(Op::GitWorktrees { workspace }).await? else { return fail("unexpected reply") };
+        let open_at = |state: &State, path: &str| {
+            state.workspaces.iter().find(|w| w.machine.is_none() && nmux_server::worktree::same_path(&w.cwd, path)).map(|w| (w.id, w.focused_pane()))
+        };
+        let find = |name: Option<&String>| {
+            let name = name.ok_or("say which worktree: its branch or folder (see: nc worktree list)")?;
+            let found = worktrees.iter().find(|w| w.branch.as_deref() == Some(name.as_str()) || nmux_server::worktree::same_path(&w.path, name));
+            found.cloned().ok_or_else(|| format!("no worktree for \"{name}\" (see: nc worktree list)"))
+        };
+        let action = args.words.first().map(String::as_str).unwrap_or("list");
+        match action {
+            "list" | "ls" => {
+                if args.json() {
+                    println!("{}", serde_json::to_string_pretty(&worktrees).unwrap_or_default());
+                    return Ok(());
+                }
+                for w in &worktrees {
+                    let at = open_at(&self.state, &w.path).and_then(|(_, pane)| self.state.address(pane?)).unwrap_or_else(|| "-".into());
+                    println!("{:<6} {:<28} {}{}", at, w.branch.as_deref().unwrap_or("(no branch)"), w.path, if w.main { "  (main checkout)" } else { "" });
+                }
+            }
+            "create" | "add" | "open" => {
+                let path = match action {
+                    "open" => find(args.words.get(1))?.path,
+                    _ => {
+                        let branch = args.words.get(1).ok_or("usage: nc worktree create <branch> [--base <branch or commit>]")?.clone();
+                        let Reply::Path { path } = self.call(Op::AddWorktree { workspace, branch, base: args.value("--base").map(str::to_string) }).await? else {
+                            return fail("unexpected reply");
+                        };
+                        path
+                    }
+                };
+                let pane = match open_at(&self.state, &path) {
+                    Some((space, pane)) => {
+                        self.call(Op::SelectWorkspace { workspace: space }).await?;
+                        pane
+                    }
+                    None => Some(self.open(Op::CreateWorkspace { name: None, cwd: path.clone(), pane: PaneSpec::new(PaneKind::Claude), machine: None }).await?.pane),
+                };
+                println!("{}  {path}", pane.and_then(|pane| self.state.address(pane)).unwrap_or_default());
+            }
+            "remove" | "rm" => {
+                let tree = find(args.words.get(1))?;
+                self.call(Op::RemoveWorktree { workspace, path: tree.path.clone(), force: args.has("--force") }).await?;
+                println!("removed {}", tree.path);
+            }
+            other => return fail(format!("nc worktree {other}: use list, create, open or remove")),
+        }
+        Ok(())
     }
 
     async fn open(&mut self, op: Op) -> Result<Created, String> {
@@ -479,6 +544,12 @@ async fn run(mut raw: Vec<String>) -> Result<(), String> {
             let pane = cli.named_or_me(first)?;
             println!("{}", cli.screen(pane).await?);
         }
+        "explain" => {
+            let pane = cli.named_or_me(first)?;
+            let Reply::Text { text } = cli.call(Op::Explain { pane }).await? else { return fail("unexpected reply") };
+            print!("{text}");
+        }
+        "worktree" | "worktrees" => cli.worktree(&args).await?,
         "kill" => {
             let pane = cli.named(first)?;
             cli.call(Op::StopPane { pane }).await?;

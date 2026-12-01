@@ -56,6 +56,13 @@ for every agent (needs you, working, done, idle).
   also report its own state with OSC 7501, the Program Status Protocol:
   `printf '\e]7501;state=blocked:app=my-agent\e\\'` (`working`, `blocked`,
   `error`, `idle`, `done`, and `clear` to stop reporting).
+  `nc explain n8` says which rule gave a pane its state. To change an agent's
+  rules, put your own `<agent>.toml` (same format as
+  `crates/nmux-core/manifests`) in the `agent-detection` folder of the data
+  folder and restart Nmux; it replaces the built-in file for that agent.
+- When an agent you are not looking at finishes or needs an answer, Nmux
+  plays a short sound and shows a message with a "Go" button, or a system
+  notification while Nmux is in the background. Settings turns each off.
 - Jump: `Ctrl+B` `a` lists every pane in every workspace. Type to search by
   name, agent, tab, workspace or folder, `Tab` to filter by state, `Enter` to
   go there.
@@ -68,8 +75,12 @@ for every agent (needs you, working, done, idle).
   new or existing branch in `~/.nmux/worktrees/<repo>/<branch>` and open it as
   a workspace, go to one that is open, or remove one. Removing deletes the
   folder with `git worktree remove` and keeps the branch; it asks again
-  before discarding uncommitted work.
-- Keyboard: `Ctrl+B` then a key (`?` lists them). Everything is on the mouse too.
+  before discarding uncommitted work. From a terminal: `nc worktree list`,
+  `create <branch> [--base <ref>]`, `open <branch>`, `remove <branch>`.
+- Keyboard: `Ctrl+B` then a key (`?` lists them). Everything is on the mouse
+  too. Settings can make the first key `Ctrl+A` or `Ctrl+Space` instead.
+  `T` and `W` rename the tab and the workspace, `D` closes the workspace,
+  `Alt+1`–`9` jumps to that agent and `Shift+1`–`9` to that workspace.
 
 ## nc: talk to panes from a terminal
 

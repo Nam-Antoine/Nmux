@@ -125,6 +125,7 @@ pub enum Op {
     ListMachinePorts { machine: MachineId },
     GitChanges { workspace: WorkspaceId },
     GitDiff { workspace: WorkspaceId, path: String, untracked: bool },
+    Explain { pane: PaneId },
     GitWorktrees { workspace: WorkspaceId },
     AddWorktree {
         workspace: WorkspaceId,
@@ -180,6 +181,7 @@ pub enum Reply {
     Changes { changes: GitChanges },
     Diff { diff: String, truncated: bool },
     Worktrees { worktrees: Vec<Worktree> },
+    Text { text: String },
     Forwards { forwards: Vec<Forward> },
     SshHosts { hosts: Vec<SshHost> },
 }

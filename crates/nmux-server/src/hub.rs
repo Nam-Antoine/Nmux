@@ -555,6 +555,21 @@ impl Hub {
                 Ok(self.started(inner, created))
             }
 
+            Op::Explain { pane } => {
+                let p = inner.state.panes.get(&pane).ok_or("no such pane")?;
+                let rt = inner.runtimes.get(&pane).filter(|rt| rt.process.is_some()).ok_or("that pane is not running")?;
+                let title = rt.screen.title.as_deref().unwrap_or_default();
+                let text = match (rt.screen.report(), p.shown_kind(), &p.agent_kind) {
+                    (Some(report), _, _) => format!("agent: {}\nstate: {:?}, reported by the program itself (OSC 7501)\n", reported_kind(&report.app), report.state).to_lowercase(),
+                    (None, PaneKind::Claude, _) => match detect::classify(rt.screen.title.as_deref(), &rt.screen.text()) {
+                        Some(found) => format!("agent: claude (Claude Code)\nrules: built in\ntitle: {title:?}\nstate: {}\n", format!("{found:?}").to_lowercase()),
+                        None => format!("agent: claude (Claude Code)\nrules: built in\ntitle: {title:?}\nstate: not known yet\n"),
+                    },
+                    (None, _, Some(kind)) => agents::explain(kind, agents::Signals { screen: &rt.screen.text(), title, progress: rt.screen.progress() }),
+                    _ => "no agent is running in this pane\n".to_string(),
+                };
+                Ok(Reply::Text { text: format!("{text}shown as: {}\n", format!("{:?}", p.agent).to_lowercase()) })
+            }
             Op::Attach { pane } => {
                 if !inner.state.panes.contains_key(&pane) {
                     return Err("no such pane".into());

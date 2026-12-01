@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { call, pickFolder } from '../api'
-import { BINDINGS } from '../keys'
+import { bindings, PREFIXES, prefixOf } from '../keys'
 import { join, tidy, up } from '../paths'
 import { run, trustMachine, update, useStore } from '../store'
 import { APP_FONTS, PANE_FONTS, THEMES, installed } from '../themes'
 import type { DirEntry, Machine, PaneKind, PaneSpec, SshHost } from '../types'
 import { Check, FolderIcon, KIND_LABEL, KindIcon, ServerIcon, Up } from './icons'
 import { Goto } from './Goto'
+import { Rename } from './Rename'
 import { Worktrees } from './Worktrees'
 import { PathInput } from './PathInput'
 
@@ -346,15 +347,16 @@ function AddMachine(): React.JSX.Element {
 }
 
 function Help(): React.JSX.Element {
+  const prefix = useStore((s) => prefixOf(s.state.settings).label)
   return (
     <div className="dialog">
       <h2>Keyboard</h2>
       <p className="muted">
-        Press Ctrl+B, release, then one of these. Everything is also on the mouse. Without Ctrl+B: Ctrl+Shift+O splits
-        right, Ctrl+Shift+E splits down, Ctrl+Z undoes the latest file action.
+        Press {prefix}, release, then one of these. Everything is also on the mouse. Without {prefix}: Ctrl+Shift+O splits
+        right, Ctrl+Shift+E splits down, Ctrl+Z undoes the latest file action. Settings can change {prefix} to another key.
       </p>
       <div className="keys">
-        {BINDINGS.map(([key, what]) => (
+        {bindings(prefix).map(([key, what]) => (
           <div key={key}>
             <kbd>{key}</kbd>
             <span>{what}</span>
@@ -442,10 +444,26 @@ function Settings(): React.JSX.Element {
         </div>
         <span className="muted small">Locking the screen is fine either way. Closing the lid or choosing Sleep yourself still puts it to sleep.</span>
       </div>
+      <div className="field">
+        <span>Key before every shortcut</span>
+        <div className="segmented">
+          {Object.entries(PREFIXES).map(([id, prefix]) => (
+            <button key={id} className={id === settings.prefix ? 'on' : ''} onClick={() => set({ prefix: id })}>
+              {prefix.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="check">
         <input type="checkbox" checked={settings.notify} onChange={(e) => set({ notify: e.target.checked })} />
         <span>
           Notify me when an agent finishes or needs an answer <span className="muted">(only while Nmux is in the background)</span>
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} />
+        <span>
+          Play a sound when an agent finishes or needs an answer <span className="muted">(only for panes you are not looking at)</span>
         </span>
       </label>
       <label className="check">
@@ -494,6 +512,8 @@ export function Dialogs(): React.JSX.Element | null {
         <Help />
       ) : dialog.type === 'worktrees' ? (
         <Worktrees workspace={dialog.workspace} />
+      ) : dialog.type === 'rename' ? (
+        <Rename what={dialog.what} id={dialog.id} value={dialog.value} />
       ) : dialog.type === 'goto' ? (
         <Goto />
       ) : dialog.type === 'settings' ? (

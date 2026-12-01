@@ -32,6 +32,9 @@ pub fn default_data_dir() -> Option<PathBuf> {
 
 pub async fn run(config: hub::Config) -> anyhow::Result<()> {
     let data_dir = config.data_dir.clone();
+    for problem in nmux_core::agents::use_overrides(own_rules(&data_dir.join("agent-detection"))) {
+        eprintln!("[nmux] agent-detection: {problem}");
+    }
     let hub = hub::Hub::new(config);
 
     let ticker = Arc::downgrade(&hub);
@@ -44,4 +47,14 @@ pub async fn run(config: hub::Config) -> anyhow::Result<()> {
     })?;
 
     serve::run(hub, &data_dir).await
+}
+
+fn own_rules(dir: &std::path::Path) -> std::collections::HashMap<String, String> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Default::default() };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "toml"))
+        .filter_map(|path| Some((path.file_stem()?.to_str()?.to_lowercase(), std::fs::read_to_string(&path).ok()?)))
+        .collect()
 }

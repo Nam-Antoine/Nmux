@@ -140,6 +140,8 @@ struct RawGate {
 
 #[derive(Deserialize)]
 struct RawRule {
+    #[serde(default)]
+    id: String,
     state: Option<RuleState>,
     #[serde(default)]
     priority: i32,
@@ -171,6 +173,7 @@ struct Gate {
 }
 
 struct Rule {
+    id: String,
     result: Option<Detected>,
     priority: i32,
     region: String,
@@ -201,14 +204,88 @@ fn load(text: &str) -> Result<Vec<Rule>, String> {
                 Some(RuleState::Blocked) => Some(Detected::Blocked),
                 Some(RuleState::Unknown) | None => None,
             };
-            Ok(Rule { result: result.filter(|_| !rule.skip_state_update), priority: rule.priority, region: rule.region, gate: compile(rule.gate)? })
+            Ok(Rule { id: rule.id, result: result.filter(|_| !rule.skip_state_update), priority: rule.priority, region: rule.region, gate: compile(rule.gate)? })
         })
         .collect()
 }
 
+struct Loaded {
+    rules: Vec<Rule>,
+    local: bool,
+}
+
+static OVERRIDES: OnceLock<HashMap<String, String>> = OnceLock::new();
+
+pub fn use_overrides(texts: HashMap<String, String>) -> Vec<String> {
+    let mut problems = Vec::new();
+    let good = texts
+        .into_iter()
+        .filter(|(label, text)| match (name(label), load(text)) {
+            (None, _) => {
+                problems.push(format!("{label}: not an agent Nmux knows"));
+                false
+            }
+            (_, Err(why)) => {
+                problems.push(format!("{label}: {why}"));
+                false
+            }
+            _ => true,
+        })
+        .collect();
+    let _ = OVERRIDES.set(good);
+    problems
+}
+
+fn loaded(label: &str) -> Option<&'static Loaded> {
+    static LOADED: OnceLock<HashMap<&'static str, Loaded>> = OnceLock::new();
+    LOADED
+        .get_or_init(|| {
+            let local = OVERRIDES.get();
+            AGENTS
+                .iter()
+                .filter_map(|a| {
+                    let own = local.and_then(|texts| texts.get(a.label)).and_then(|text| load(text).ok());
+                    let local = own.is_some();
+                    own.or_else(|| load(a.manifest).ok()).map(|rules| (a.label, Loaded { rules, local }))
+                })
+                .collect()
+        })
+        .get(label)
+}
+
 fn rules(label: &str) -> Option<&'static [Rule]> {
-    static LOADED: OnceLock<HashMap<&'static str, Vec<Rule>>> = OnceLock::new();
-    LOADED.get_or_init(|| AGENTS.iter().filter_map(|a| load(a.manifest).ok().map(|rules| (a.label, rules))).collect()).get(label).map(Vec::as_slice)
+    loaded(label).map(|l| l.rules.as_slice())
+}
+
+pub fn explain(label: &str, signals: Signals) -> String {
+    let Some(loaded) = loaded(label) else {
+        return format!("{label}: Nmux has no rules for this agent");
+    };
+    let mut hits: Vec<&Rule> = loaded
+        .rules
+        .iter()
+        .filter(|rule| {
+            let text = region(signals, &rule.region);
+            matches(&rule.gate, text, &text.to_lowercase())
+        })
+        .collect();
+    hits.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
+    let word = |result: Option<Detected>| match result {
+        Some(Detected::Blocked) => "blocked",
+        Some(Detected::Working) => "working",
+        Some(Detected::Idle) => "idle",
+        None => "no change",
+    };
+    let mut out = format!("agent: {label} ({})\nrules: {}\n", name(label).unwrap_or(label), if loaded.local { "your own file" } else { "built in" });
+    out += &format!("title: {:?}\nprogress: {:?}\n", signals.title, signals.progress);
+    match hits.first() {
+        Some(rule) => out += &format!("state: {} (rule {}, priority {}, looks at {})\n", word(rule.result), rule.id, rule.priority, rule.region),
+        None => out += "state: idle (no rule matches, and a known agent with no match is idle)\n",
+    }
+    for rule in hits.iter().skip(1) {
+        out += &format!("also matches: {} -> {} (priority {}, looks at {})\n", rule.id, word(rule.result), rule.priority, rule.region);
+    }
+    out
 }
 
 fn matches(gate: &Gate, text: &str, lower: &str) -> bool {
@@ -418,6 +495,15 @@ mod tests {
         assert_eq!(on("", "• Working (12s • esc to interrupt)\n\n› \n"), Some(Detected::Working));
         assert_eq!(on("", "nothing known"), Some(Detected::Idle), "a known agent with no match is idle");
         assert_eq!(classify("nobody", Signals::default()), None);
+    }
+
+    #[test]
+    fn explain_names_the_rule_that_decided() {
+        let text = explain("codex", Signals { screen: "", title: "Action Required", progress: "" });
+        assert!(text.contains("state: blocked (rule osc_title_blocked, priority 1100, looks at osc_title)"), "{text}");
+        assert!(text.contains("rules: built in"), "{text}");
+        assert!(explain("codex", Signals::default()).contains("no rule matches"));
+        assert!(explain("nobody", Signals::default()).contains("no rules"));
     }
 
     #[test]

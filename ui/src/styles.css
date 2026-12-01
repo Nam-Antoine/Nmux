@@ -1635,3 +1635,7 @@ form .host-note {
 .btn.danger {
   color: var(--danger);
 }
+
+.dialog.rename {
+  width: min(420px, calc(100vw - 40px));
+}
