@@ -193,6 +193,7 @@ pub enum Reply {
 pub struct AgentChoice {
     pub label: String,
     pub name: String,
+    pub installed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

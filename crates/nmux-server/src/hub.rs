@@ -349,13 +349,18 @@ impl Hub {
                 let (diff, truncated) = git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.diff(&path, untracked)?;
                 Reply::Diff { diff, truncated }
             }
-            Op::ListAgents => Reply::Agents {
-                agents: nmux_core::agents::AGENTS
-                    .iter()
-                    .filter(|agent| launch::find_agent(agent.label, &self.config.env).is_some())
-                    .map(|agent| AgentChoice { label: agent.label.to_string(), name: agent.name.to_string() })
-                    .collect(),
-            },
+            Op::ListAgents => {
+                let env = &self.config.env;
+                let npm = launch::find_on_path("npm", env).is_some();
+                Reply::Agents {
+                    agents: nmux_core::agents::AGENTS
+                        .iter()
+                        .map(|agent| (agent, launch::find_agent(agent.label, env).is_some()))
+                        .filter(|(agent, installed)| *installed || (npm && nmux_core::agents::npm_package(agent.label).is_some()))
+                        .map(|(agent, installed)| AgentChoice { label: agent.label.to_string(), name: agent.name.to_string(), installed })
+                        .collect(),
+                }
+            }
             Op::GitWorktrees { workspace } => {
                 let (cwd, target) = self.workspace_place(workspace)?;
                 Reply::Worktrees { worktrees: git::Repo { cwd: &cwd, target: target.as_deref(), env: &self.config.env }.worktrees()? }
@@ -803,13 +808,22 @@ impl Hub {
             ),
             (None, PaneKind::Cloud) => launch::cloud(pane.cloud_task.as_deref().unwrap_or_default(), &pane.extra_args, &env),
             (None, PaneKind::Shell) => match pane.start_agent.as_deref() {
-                Some(agent) => match launch::find_agent(agent, &env) {
-                    Some(program) => launch::shell_running(&program, &pane.extra_args, &env),
-                    None => {
-                        missing = Some(format!("{} is not installed here, or not on PATH, so this is a plain shell.", nmux_core::agents::name(agent).unwrap_or(agent)));
-                        launch::shell(&env)
+                Some(agent) => {
+                    let name = nmux_core::agents::name(agent).unwrap_or(agent);
+                    let package = nmux_core::agents::npm_package(agent);
+                    let command = nmux_core::agents::commands(agent).first().copied().unwrap_or(agent);
+                    match (launch::find_agent(agent, &env), package, launch::find_on_path("npm", &env)) {
+                        (Some(program), _, _) => launch::shell_running(&program, &pane.extra_args, &env),
+                        (None, Some(package), Some(npm)) => {
+                            missing = Some(format!("{name} is not installed here: installing it with npm install -g {package}, then starting it."));
+                            launch::shell_installing(&npm, package, command, &pane.extra_args, &env)
+                        }
+                        (None, _, _) => {
+                            missing = Some(format!("{name} is not installed here, or not on PATH, so this is a plain shell."));
+                            launch::shell(&env)
+                        }
                     }
-                },
+                }
                 None => launch::shell(&env),
             },
         };

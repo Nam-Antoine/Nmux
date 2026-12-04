@@ -240,6 +240,7 @@ export type Reply =
 export interface AgentChoice {
   label: string
   name: string
+  installed: boolean
 }
 
 export interface SshHost {

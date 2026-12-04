@@ -204,7 +204,7 @@ function NewPane({ workspace, initialKind, machine }: { workspace?: number; init
           <select value={agent} onChange={(e) => setAgent(e.target.value)}>
             {agents.map((a) => (
               <option key={a.label} value={a.label}>
-                {a.name}
+                {a.installed ? a.name : `${a.name} (installs with npm first)`}
               </option>
             ))}
           </select>

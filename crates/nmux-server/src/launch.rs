@@ -106,7 +106,12 @@ pub fn shell(env: &Env) -> Launch {
 }
 
 pub fn find_agent(label: &str, env: &Env) -> Option<PathBuf> {
-    nmux_core::agents::commands(label).iter().filter(|name| !name.starts_with('.')).find_map(|name| find_on_path(name, env))
+    let mut env = env.clone();
+    if cfg!(windows) {
+        env.retain(|k, _| !k.eq_ignore_ascii_case("PATHEXT"));
+        env.insert("PATHEXT".into(), ".EXE;.CMD;.BAT;.COM".into());
+    }
+    nmux_core::agents::commands(label).iter().filter(|name| !name.starts_with('.')).find_map(|name| find_on_path(name, &env))
 }
 
 fn ps_quote(text: &str) -> String {
@@ -125,6 +130,21 @@ pub fn shell_running(program: &Path, args: &[String], env: &Env) -> Launch {
         launch.args.extend(["-NoExit".to_string(), "-Command".to_string(), line]);
     } else {
         let line = std::iter::once(sh_quote(&path)).chain(args.iter().map(|a| sh_quote(a))).collect::<Vec<_>>().join(" ");
+        launch.args = vec!["-l".into(), "-c".into(), format!("{line}; exec {} -l", sh_quote(&launch.file))];
+    }
+    launch
+}
+
+pub fn shell_installing(npm: &Path, package: &str, command: &str, args: &[String], env: &Env) -> Launch {
+    let mut launch = shell(env);
+    let npm = npm.to_string_lossy();
+    if cfg!(windows) {
+        let run = std::iter::once(format!("& {}", ps_quote(&format!("{command}.cmd")))).chain(args.iter().map(|a| ps_quote(a))).collect::<Vec<_>>().join(" ");
+        let line = format!("& {} install -g {}; if ($LASTEXITCODE -eq 0) {{ {run} }}", ps_quote(&npm), ps_quote(package));
+        launch.args.extend(["-NoExit".to_string(), "-Command".to_string(), line]);
+    } else {
+        let run = std::iter::once(sh_quote(command)).chain(args.iter().map(|a| sh_quote(a))).collect::<Vec<_>>().join(" ");
+        let line = format!("{} install -g {} && {run}", sh_quote(&npm), sh_quote(package));
         launch.args = vec!["-l".into(), "-c".into(), format!("{line}; exec {} -l", sh_quote(&launch.file))];
     }
     launch
@@ -191,6 +211,16 @@ pub fn is_dir(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_agent_is_installed_then_started() {
+        let launch = shell_installing(Path::new("npm"), "@openai/codex", "codex", &["--yolo".into()], &Env::new());
+        if cfg!(windows) {
+            assert_eq!(launch.args[1..], ["-NoExit", "-Command", "& 'npm' install -g '@openai/codex'; if ($LASTEXITCODE -eq 0) { & 'codex.cmd' '--yolo' }"]);
+        } else {
+            assert!(launch.args[2].starts_with("'npm' install -g '@openai/codex' && 'codex' '--yolo'; exec "), "{:?}", launch.args);
+        }
+    }
 
     #[test]
     fn an_agent_runs_inside_a_shell_that_stays_open() {

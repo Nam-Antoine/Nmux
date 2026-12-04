@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sure } from '../api'
-import { loadAgents, rollup, run, trustMachine, update, useStore, workspacePanes } from '../store'
+import { agentLabel, loadAgents, menuAgents, rollup, run, trustMachine, update, useStore, workspacePanes } from '../store'
 import type { AgentState, Machine, Pane, Workspace } from '../types'
 import { Avatar, BranchIcon, Chevron, Clock, Close, FilesIcon, Keyboard, Pencil, PortsIcon, KindIcon, Monitor, Play, Plus, Search, ServerIcon, SidebarIcon, shownKind, Sliders, StateDot } from './icons'
 import { ContextMenu } from './ContextMenu'
@@ -54,9 +54,9 @@ function WorkspaceRow({ ws, active }: { ws: Workspace; active: boolean }): React
               <KindIcon kind="shell" /> New shell tab
             </button>
             {!remote &&
-              s.agents.map((agent) => (
+              menuAgents(s.agents).map((agent) => (
                 <button key={agent.label} onClick={() => void run({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell', agent: agent.label } })}>
-                  <KindIcon kind="agent" /> New {agent.name} tab
+                  <KindIcon kind="agent" /> New {agentLabel(agent)} tab
                 </button>
               ))}
             <button onClick={() => setRenaming(true)}>

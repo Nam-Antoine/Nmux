@@ -134,6 +134,17 @@ function checkMachines(): void {
   }
 }
 
+const PINNED = ['codex', 'pi']
+
+export function menuAgents(agents: AgentChoice[]): AgentChoice[] {
+  const pinned = PINNED.flatMap((label) => agents.filter((a) => a.label === label))
+  return [...pinned, ...agents.filter((a) => a.installed && !PINNED.includes(a.label))]
+}
+
+export function agentLabel(agent: AgentChoice): string {
+  return agent.installed ? agent.name : `${agent.name} (installs first)`
+}
+
 export function loadAgents(): void {
   call({ op: 'listAgents' })
     .then((reply) => {

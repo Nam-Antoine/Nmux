@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { appWindow, openCloudUrl, sure } from '../api'
-import { activeTab, activeWorkspace, leaves, loadAgents, paneAddress, rollup, run, tabLabel, togglePanel, update, useStore } from '../store'
+import { activeTab, activeWorkspace, agentLabel, leaves, loadAgents, menuAgents, paneAddress, rollup, run, tabLabel, togglePanel, update, useStore } from '../store'
 import { terminals } from '../terminals'
 import type { LayoutNode, Op, Pane, PaneId, Side, Tab, Workspace } from '../types'
 import { BranchIcon, Close, FilesIcon, FolderIcon, kindLabel, KindIcon, Monitor, Play, Plus, ServerIcon, PortsIcon, SidebarIcon, shownKind, SplitDown, SplitRight, StateDot, WinClose, WinMax, WinMin, Zoom } from './icons'
@@ -145,9 +145,9 @@ function TabBar({ ws, current }: { ws: Workspace; current: Tab }): React.JSX.Ele
                 <KindIcon kind="shell" /> Shell
               </button>
               {ws.machine === undefined &&
-                s.agents.map((agent) => (
+                menuAgents(s.agents).map((agent) => (
                   <button key={agent.label} onClick={() => add({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell', agent: agent.label } })}>
-                    <KindIcon kind="agent" /> {agent.name}
+                    <KindIcon kind="agent" /> {agentLabel(agent)}
                   </button>
                 ))}
               {ws.machine === undefined && (

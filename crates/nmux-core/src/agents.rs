@@ -60,6 +60,19 @@ pub fn name(label: &str) -> Option<&'static str> {
     AGENTS.iter().find(|a| a.label == label).map(|a| a.name)
 }
 
+const INSTALLS: &[(&str, &str)] = &[
+    ("codex", "@openai/codex"),
+    ("pi", "@earendil-works/pi-coding-agent"),
+    ("gemini", "@google/gemini-cli"),
+    ("opencode", "opencode-ai"),
+    ("qwen", "@qwen-code/qwen-code"),
+    ("amp", "@sourcegraph/amp"),
+];
+
+pub fn npm_package(label: &str) -> Option<&'static str> {
+    INSTALLS.iter().find(|(l, _)| *l == label).map(|(_, package)| *package)
+}
+
 pub fn commands(label: &str) -> &'static [&'static str] {
     AGENTS.iter().find(|a| a.label == label).map(|a| a.names).unwrap_or(&[])
 }

@@ -55,7 +55,10 @@ for every agent (needs you, working, done, idle).
   exits. This works on this computer, not yet on machines. The new tab menu,
   a workspace's right-click menu and the New tab and New workspace dialogs
   ("Other agent") also start any of these that is installed: it runs in a
-  shell, which stays open when the agent exits. Any program can
+  shell, which stays open when the agent exits. Codex and Pi are always in
+  the new tab menu: if one is not installed, the tab installs it with
+  `npm install -g` first (Gemini CLI, OpenCode, Qwen Code and Amp can be
+  installed the same way from the dialog). Any program can
   also report its own state with OSC 7501, the Program Status Protocol:
   `printf '\e]7501;state=blocked:app=my-agent\e\\'` (`working`, `blocked`,
   `error`, `idle`, `done`, and `clear` to stop reporting).
