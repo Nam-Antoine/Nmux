@@ -121,7 +121,7 @@ export function Goto(): React.JSX.Element {
             )}
             <div className={`goto-row${i === at ? ' active' : ''}`} onMouseMove={() => i !== at && setPicked(i)} onClick={() => jump(row)}>
               <StateDot state={row.pane.agent === 'unknown' && shownKind(row.pane) !== 'shell' ? 'idle' : row.pane.agent} exited={row.pane.status === 'exited'} />
-              <KindIcon kind={shownKind(row.pane)} />
+              <KindIcon kind={shownKind(row.pane)} agent={row.pane.agentKind} />
               <span className="goto-name">{row.pane.name}</span>
               <span className="goto-kind">{kindLabel(row.pane)}</span>
               <span className="goto-tab">{row.tab}</span>

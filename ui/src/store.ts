@@ -135,6 +135,7 @@ function checkMachines(): void {
 }
 
 const PINNED = ['codex', 'pi']
+const HIDDEN = ['copilot']
 
 export function menuAgents(agents: AgentChoice[]): AgentChoice[] {
   const pinned = PINNED.flatMap((label) => agents.filter((a) => a.label === label))
@@ -148,7 +149,7 @@ export function agentLabel(agent: AgentChoice): string {
 export function loadAgents(): void {
   call({ op: 'listAgents' })
     .then((reply) => {
-      if (reply.kind === 'agents') update({ agents: reply.agents })
+      if (reply.kind === 'agents') update({ agents: reply.agents.filter((a) => !HIDDEN.includes(a.label)) })
     })
     .catch(() => {})
 }

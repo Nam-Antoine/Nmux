@@ -89,7 +89,7 @@ function TabBar({ ws, current }: { ws: Workspace; current: Tab }): React.JSX.Ele
             onDoubleClick={() => setRenaming(tab.id)}
             onAuxClick={(e) => e.button === 1 && closeTab(tab)}
           >
-            <KindIcon kind={focused ? shownKind(focused) : 'shell'} />
+            <KindIcon kind={focused ? shownKind(focused) : 'shell'} agent={focused?.agentKind} />
             {renaming === tab.id ? (
               <InlineEdit
                 value={tabLabel(s, tab, i)}
@@ -147,7 +147,7 @@ function TabBar({ ws, current }: { ws: Workspace; current: Tab }): React.JSX.Ele
               {ws.machine === undefined &&
                 menuAgents(s.agents).map((agent) => (
                   <button key={agent.label} onClick={() => add({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell', agent: agent.label } })}>
-                    <KindIcon kind="agent" /> {agentLabel(agent)}
+                    <KindIcon kind="agent" agent={agent.label} /> {agentLabel(agent)}
                   </button>
                 ))}
               {ws.machine === undefined && (
@@ -377,7 +377,7 @@ function PaneView({ id, focused, solo }: { id: PaneId; focused: boolean; solo: b
             </button>
           </ContextMenu>
         )}
-        <KindIcon kind={shownKind(pane)} />
+        <KindIcon kind={shownKind(pane)} agent={pane.agentKind} />
         <span className="pane-kind">{kindLabel(pane)}</span>
         <span className="pane-cwd">{pane.cwd}</span>
         {address && (

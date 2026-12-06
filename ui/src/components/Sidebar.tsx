@@ -56,7 +56,7 @@ function WorkspaceRow({ ws, active }: { ws: Workspace; active: boolean }): React
             {!remote &&
               menuAgents(s.agents).map((agent) => (
                 <button key={agent.label} onClick={() => void run({ op: 'createTab', workspace: ws.id, pane: { kind: 'shell', agent: agent.label } })}>
-                  <KindIcon kind="agent" /> New {agentLabel(agent)} tab
+                  <KindIcon kind="agent" agent={agent.label} /> New {agentLabel(agent)} tab
                 </button>
               ))}
             <button onClick={() => setRenaming(true)}>
@@ -239,7 +239,7 @@ function AgentRow({ pane, where, focused }: { pane: Pane; where: string; focused
       onClick={() => void run({ op: 'focusPane', pane: pane.id })}
       title={pane.cwd}
     >
-      <KindIcon kind={shownKind(pane)} />
+      <KindIcon kind={shownKind(pane)} agent={pane.agentKind} />
       <span className="agent-name">{pane.name}</span>
       <span className="agent-where">{where}</span>
       <span className="agent-age" title="Time since this agent was created">{age(pane.createdAt)}</span>
