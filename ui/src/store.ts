@@ -134,7 +134,7 @@ function checkMachines(): void {
   }
 }
 
-const PINNED = ['codex', 'pi']
+const PINNED = ['codex', 'pi', 'agy']
 const HIDDEN = ['copilot']
 
 export function menuAgents(agents: AgentChoice[]): AgentChoice[] {
