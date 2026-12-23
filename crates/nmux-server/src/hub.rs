@@ -41,11 +41,12 @@ struct Runtime {
     failures: u32,
     retry_at: Option<Instant>,
     ended_at: Option<Instant>,
+    pinged_at: Option<Instant>,
 }
 
 impl Runtime {
     fn new(generation: u64) -> Runtime {
-        Runtime { screen: Screen::default(), process: None, generation, sniffer: None, detect_dirty: false, started: Instant::now(), failures: 0, retry_at: None, ended_at: None }
+        Runtime { screen: Screen::default(), process: None, generation, sniffer: None, detect_dirty: false, started: Instant::now(), failures: 0, retry_at: None, ended_at: None, pinged_at: None }
     }
 }
 
@@ -1031,9 +1032,13 @@ impl Hub {
                 if inner.state.set_detected(*id, detected, inner.window_visible) {
                     changed = true;
                     let after = inner.state.panes[id].agent;
-                    let unseen = !(inner.window_visible && inner.state.is_in_view(*id));
-                    if after == AgentState::Done || (after == AgentState::Blocked && before != AgentState::Blocked && unseen) {
-                        self.emit(Event::Attention { pane: *id, blocked: after == AgentState::Blocked });
+                    let seen = inner.window_visible && inner.state.is_in_view(*id);
+                    let finished = after == AgentState::Done || (before == AgentState::Working && after == AgentState::Idle);
+                    let asks = after == AgentState::Blocked && before != AgentState::Blocked;
+                    let quiet = finished && rt.pinged_at.is_some_and(|at| at.elapsed() < Duration::from_secs(5));
+                    if (finished || asks) && !quiet {
+                        rt.pinged_at = Some(Instant::now());
+                        self.emit(Event::Attention { pane: *id, blocked: asks, seen });
                     }
                 }
             }

@@ -181,7 +181,7 @@ export async function start(): Promise<void> {
       if (pane && store.state.settings.sound) chime(event.blocked ? 'blocked' : 'done')
       if (pane && store.state.settings.notify && away) {
         void notify(event.blocked ? 'Needs your answer' : 'Finished', pane.name)
-      } else if (pane && !away) {
+      } else if (pane && !away && !event.seen) {
         toast(`${pane.name} ${event.blocked ? 'needs your answer' : 'finished'}`, { label: 'Go', run: () => void run({ op: 'focusPane', pane: pane.id }) })
       }
     }

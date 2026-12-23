@@ -307,7 +307,12 @@ pub struct Snapshot {
 pub enum Event {
     State { state: State },
     Output { pane: PaneId, seq: u64, data: String },
-    Attention { pane: PaneId, blocked: bool },
+    Attention {
+        pane: PaneId,
+        blocked: bool,
+        #[serde(default)]
+        seen: bool,
+    },
     Forwards { forwards: Vec<Forward> },
 }
 

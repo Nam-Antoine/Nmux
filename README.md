@@ -66,9 +66,10 @@ for every agent (needs you, working, done, idle).
   rules, put your own `<agent>.toml` (same format as
   `crates/nmux-core/manifests`) in the `agent-detection` folder of the data
   folder and restart Nmux; it replaces the built-in file for that agent.
-- When an agent you are not looking at finishes or needs an answer, Nmux
-  plays a short sound and shows a message with a "Go" button, or a system
-  notification while Nmux is in the background. Settings turns each off.
+- When an agent finishes a turn or needs an answer, Nmux plays a short
+  sound, also for the pane you are looking at. For one you are not looking
+  at it also shows a message with a "Go" button, or a system notification
+  while Nmux is in the background. Settings turns each off.
 - Jump: `Ctrl+B` `a` lists every pane in every workspace. Type to search by
   name, agent, tab, workspace or folder, `Tab` to filter by state, `Enter` to
   go there.

@@ -241,3 +241,40 @@ async fn machines_are_saved_and_hold_remote_workspaces() {
     client.call(Op::Shutdown).await.unwrap();
     let _ = tokio::time::timeout(Duration::from_secs(10), server).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_finishing_in_the_pane_you_watch_still_pings() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().to_string_lossy().into_owned();
+    let (server, client, mut events) = start(dir.path()).await;
+    let created = match client.call(Op::CreateWorkspace { name: None, cwd, pane: PaneSpec::new(PaneKind::Shell), machine: None }).await.unwrap() {
+        Reply::Created { created } => created,
+        other => panic!("{other:?}"),
+    };
+    let pane = created.pane;
+    let report = |state: &str| {
+        if cfg!(windows) {
+            format!("[Console]::Write(\"$([char]27)]7501;state={state}:app=tester$([char]27)\\\"); echo told-{state}\r")
+        } else {
+            format!("printf '\\033]7501;state={state}:app=tester\\033\\\\'; echo told-{state}\r")
+        }
+    };
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    client.call(Op::Write { pane, data: report("working") }).await.unwrap();
+    wait_output(&mut events, pane, "told-working\r").await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    client.call(Op::Write { pane, data: report("idle") }).await.unwrap();
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match tokio::time::timeout_at(deadline, events.recv()).await {
+            Ok(Some(Event::Attention { pane: p, blocked, seen })) if p == pane => {
+                assert!(!blocked && seen, "blocked {blocked}, seen {seen}");
+                break;
+            }
+            Ok(Some(_)) => {}
+            other => panic!("no ping when the agent finished: {other:?}"),
+        }
+    }
+    server.abort();
+}

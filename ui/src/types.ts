@@ -252,5 +252,5 @@ export interface SshHost {
 export type ServerEvent =
   | { event: 'state'; state: State }
   | { event: 'output'; pane: PaneId; seq: number; data: string }
-  | { event: 'attention'; pane: PaneId; blocked: boolean }
+  | { event: 'attention'; pane: PaneId; blocked: boolean; seen?: boolean }
   | { event: 'forwards'; forwards: Forward[] }
